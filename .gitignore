@@ -8,3 +8,9 @@ dist/
 # Speaker models, fetched by scripts/stage-speaker-models.py (bundled with the app)
 src-tauri/speaker-models/*.onnx
 src-tauri/speaker-models/*.part
+
+# Settings window (ui/): dependencies and the Vite output embedded by tauri build
+ui/node_modules/
+ui/dist/
+ui/tsconfig.tsbuildinfo
+node_modules/

@@ -175,6 +175,14 @@ jobs:
     steps:
       - run: git config --global core.longpaths true
       - uses: actions/checkout@v7
+      # The settings window (`ui/`) is built by the Tauri `beforeBuildCommand`
+      # (`npm run build` from the repository root), so Node is needed even though the
+      # Rust app itself does not depend on npm packages.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
       # shortcut: pinned to the last Rust with the old build directory layout. Rust 1.100 puts build script
       # output in target/<profile>/build/<crate>/<hash>/out, and llama-cpp-sys-2's build script, the DLL copy
       # below and scripts/stage-dylibs.sh all expect build/<crate>-<hash>/out. Go back to stable once
@@ -216,6 +224,11 @@ jobs:
             find "$dir" -maxdepth 2 -type f -print
             rm -rf "$dir"
           fi
+
+      # Install the window's dependencies once; `beforeBuildCommand` then only runs Vite.
+      # A clean `npm ci` also proves the lockfile is complete, which a local `npm install` can hide.
+      - name: Install settings window dependencies
+        run: npm ci --prefix ui
 
       # --- Windows: Vulkan SDK (same pin as the previous ci.yml bundle job) ---
       - name: Install Vulkan SDK

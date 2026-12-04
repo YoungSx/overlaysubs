@@ -2,7 +2,10 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "OverlaySubs",
   "identifier": "io.github.overlaysubs",
-  "build": { "frontendDist": "../ui" },
+  "build": {
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../ui/dist"
+  },
   "app": {
     "withGlobalTauri": true,
     "macOSPrivateApi": true,

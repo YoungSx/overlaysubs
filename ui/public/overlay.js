@@ -1,5 +1,8 @@
 // The same page is the desktop overlay (inside Tauri) and a streaming app's browser source, where the app's
 // local server sends the same events over SSE and there is no window to drag, scroll or click through.
+import { I18N, detectUiLang } from "../shared/i18n.js";
+import { overlayConfig } from "../shared/overlay-config.js";
+
 const tauri = window.__TAURI__;
 const sse = tauri ? null : new EventSource("/events");
 // Failures go to the app's log file: this window has no place to show them.

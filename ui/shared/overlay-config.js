@@ -4,7 +4,7 @@
 // added by a later version.
 
 /** The appearance the overlay ships with: the same look as versions before these options existed. */
-const OVERLAY_DEFAULTS = {
+export const OVERLAY_DEFAULTS = {
   // The faint tint that shows where the subtitle area is, so the overlay can be found without
   // hovering over it. Set the opacity to 0 for a completely invisible overlay background.
   bgColor: "#808080",
@@ -32,7 +32,7 @@ const OVERLAY_DEFAULTS = {
 
 /** Ranges enforced on load, so a hand-edited settings.json cannot push the overlay out of shape.
  *  They match the control ranges on the Subtitles page, so the readout and the slider agree. */
-const OVERLAY_LIMITS = {
+export const OVERLAY_LIMITS = {
   bgOpacity: [0, 1],
   capOpacity: [0, 1],
   fontSize: [12, 96],
@@ -56,7 +56,7 @@ const bool = (v, fallback) => (typeof v === "boolean" ? v : fallback);
  * background opacity as `bg`, and sized the original text at 0.6em of the translation; both are
  * carried over so an upgraded app looks the same.
  */
-function overlayConfig(saved) {
+export function overlayConfig(saved) {
   const cfg = { ...OVERLAY_DEFAULTS, ...(saved || {}) };
   if (saved && saved.bg != null && saved.capOpacity == null) cfg.capOpacity = numeric(saved.bg);
   // Options that have since been removed (or renamed) do not linger in settings.json.
