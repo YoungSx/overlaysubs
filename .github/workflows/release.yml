@@ -175,6 +175,14 @@ jobs:
     steps:
       - run: git config --global core.longpaths true
       - uses: actions/checkout@v7
+      # The settings window (`ui/`) is built by the Tauri `beforeBuildCommand`
+      # (`npm run build` from the repository root), so Node is needed even though the
+      # Rust app itself does not depend on npm packages.
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
       # shortcut: pinned to the last Rust with the old build directory layout. Rust 1.100 puts build script
       # output in target/<profile>/build/<crate>/<hash>/out, and llama-cpp-sys-2's build script, the DLL copy
       # below and scripts/stage-dylibs.sh all expect build/<crate>-<hash>/out. Go back to stable once
@@ -216,6 +224,25 @@ jobs:
             find "$dir" -maxdepth 2 -type f -print
             rm -rf "$dir"
           fi
+
+      # Install the window's dependencies once; `beforeBuildCommand` then only runs Vite.
+      # A clean `npm ci` also proves the lockfile is complete, which a local `npm install` can hide.
+      # `npm ci` downloads from the registry host recorded in ui/package-lock.json, and a developer
+      # machine configured with a mirror writes that mirror's URLs into the lockfile; the override
+      # below rewrites any such host to the public registry, so the build never depends on a mirror
+      # (the committed lockfile pins the public registry for the same reason).
+      - name: Install settings window dependencies
+        env:
+          NPM_CONFIG_REGISTRY: https://registry.npmjs.org/
+          NPM_CONFIG_REPLACE_REGISTRY_HOST: always
+        run: npm ci --prefix ui
+
+      # The window is an input of the Rust build: tauri-build reads `frontendDist` while compiling
+      # the binary, and the Windows job runs `cargo build` before `tauri build`, so the window must
+      # already exist there. Built once here; `beforeBuildCommand` then rebuilds the same output
+      # during `tauri build` (idempotent and sub-second).
+      - name: Build the settings window
+        run: npm run build
 
       # --- Windows: Vulkan SDK (same pin as the previous ci.yml bundle job) ---
       - name: Install Vulkan SDK

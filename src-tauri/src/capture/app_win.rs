@@ -21,13 +21,48 @@ fn processes() -> Result<System, String> {
     Ok(sys)
 }
 
-/// The executables that have an audio session on the default output device, as (id, label).
+/// The executables that have an audio session on any active output device, as (id, label).
 pub fn apps() -> Result<Vec<(String, String)>, String> {
     // COM is initialized on a thread of our own so the caller's thread keeps its apartment.
     let pids = std::thread::spawn(|| -> Result<Vec<u32>, WasapiError> {
         initialize_mta().ok()?;
-        let sessions = DeviceEnumerator::new()?.get_default_device(Direction::Render)?.get_iaudiosessionmanager()?.get_audiosessionenumerator()?;
-        Ok((0..sessions.get_count()?).filter_map(|i| sessions.get_session(i).ok()?.get_process_id().ok()).collect())
+        let devices = DeviceEnumerator::new()?.get_device_collection(Direction::Render)?;
+        let mut pids = Vec::new();
+        let mut scanned = false;
+        let mut last_error = None;
+        for index in 0..devices.get_nbr_devices()? {
+            let read = || -> Result<Vec<u32>, WasapiError> {
+                let device = devices.get_device_at_index(index)?;
+                let sessions = device.get_iaudiosessionmanager()?.get_audiosessionenumerator()?;
+                Ok((0..sessions.get_count()?)
+                    .filter_map(|i| match sessions.get_session(i).and_then(|session| session.get_process_id()) {
+                        Ok(pid) => Some(pid),
+                        Err(error) => {
+                            log::warn!("audio session {i} on output {index} could not be read: {error}");
+                            None
+                        }
+                    })
+                    .collect())
+            };
+            match read() {
+                Ok(found) => {
+                    scanned = true;
+                    pids.extend(found);
+                }
+                Err(error) => {
+                    // An endpoint can disappear during enumeration. Keep the other outputs
+                    // available, including apps explicitly routed away from the default.
+                    log::warn!("audio sessions on output {index} could not be listed: {error}");
+                    last_error = Some(error);
+                }
+            }
+        }
+        if !scanned {
+            if let Some(error) = last_error {
+                return Err(error);
+            }
+        }
+        Ok(pids)
     })
     .join()
     .map_err(|_| "audio session thread panicked".to_string())?

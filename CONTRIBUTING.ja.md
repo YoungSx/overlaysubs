@@ -17,7 +17,7 @@ OverlaySubs へのコントリビューションを歓迎します。バグ報�
 
 このリポジトリの基本言語は英語です。Issue・Pull Request・コミットメッセージは英語で書いてください。
 
-日本語は、利用者向けの内容（`README.ja.md`、`docs/` 内の日本語ページ、日本語の利用規約、`ui/i18n.js` の日本語 UI 文言）のサブ言語として維持します。利用者向けの文言を変更するときは、英語を先に更新し、日本語訳もあわせて更新してください。
+日本語は、利用者向けの内容（`README.ja.md`、`docs/` 内の日本語ページ、日本語の利用規約、`ui/shared/i18n.js` の日本語 UI 文言）のサブ言語として維持します。利用者向けの文言を変更するときは、英語を先に更新し、日本語訳もあわせて更新してください。
 
 機能上のデータや法的文書は翻訳しないでください。利用規約（`licenses/`）、`crates/core` の幻覚（hallucination）判定用の定型句と言語別の句読点処理、モデルやファイルの識別子はそのままにします。
 
@@ -27,7 +27,7 @@ OverlaySubs へのコントリビューションを歓迎します。バグ報�
 
 - **Rust stable**（edition 2021）。`rustup` で導入してください。
 - **Git**。Windows では `git config --global core.longpaths true` を設定してください（llama.cpp のサブモジュールのパスが Windows の MAX_PATH を超えるため）。
-- **Node.js 20 以降**。アプリ本体には不要で、Tauri CLI を `npx` 経由で動かすためだけに使います。
+- **Node.js 20 以降**。設定画面（`ui/`）のビルドと、Tauri CLI を `npx` 経由で動かすために使います。
 - 初回ビルドでは whisper.cpp と llama.cpp（ggml）を C/C++ からビルドするため、**10〜20 分**かかり、`target/` が数 GB になります。2 回目以降は Incremental ビルドで数秒〜数十秒です。
 
 ### Windows
@@ -109,7 +109,7 @@ npx --yes @tauri-apps/cli@^2 build --features metal    # macOS
 | `crates/core/` | エンジン非依存のロジック。ティア選択（`tier.rs`）、モデル定義（`registry.rs`）、PFML3 プロンプト（`pfml.rs`）、発話区切り（`endpoint.rs`）、セッション（`session.rs`）、SRT/TXT 出力（`export.rs`） |
 | `src-tauri/src/` | Tauri アプリ本体。`main.rs`（設定・コマンド・トレイ・ホットキー）、`capture.rs`（WASAPI loopback / マイク）、`engine.rs`（whisper.cpp / llama.cpp アダプタ）、`download.rs`（再開可能・SHA-256 検証付きダウンロード）、`hw.rs`（ハードウェア検出） |
 | `src-tauri/capabilities/` | Tauri の権限設定。新しい API を使うときはここも更新します。 |
-| `ui/` | 設定画面とオーバーレイ。ビルド不要の素の HTML/JS/CSS。`ui/i18n.js` に日本語と英語の文言があります。 |
+| `ui/` | 設定画面（React 19 + TypeScript + Tailwind CSS v4 + shadcn/ui、Vite でビルド）とオーバーレイ（`ui/public` の素の ES モジュール）。共通の文言は `ui/shared/i18n.js`、`ui/dev/mock-tauri.js` は `npm run dev` 用の Tauri ブリッジの代替です。 |
 | `models.json` | モデル定義（URL・サイズ・SHA-256・ティア）。 |
 | `licenses/` | OverlaySubs 利用規約（日英）。PLaMo コミュニティライセンス（2026年11月9日改定）は本文を同梱せず、公式ページへのリンクのみを掲載します。 |
 | `scripts/` | リリース・バンドル用の補助スクリプト（`version.sh` は版の表示、`set-version.sh` は版の更新）。 |
@@ -126,8 +126,8 @@ npx --yes @tauri-apps/cli@^2 build --features metal    # macOS
 
 ## UI と言語
 
-- `ui/i18n.js` に日本語（`ja`）と英語（`en`）があります。UI の文言を追加・変更したら**両方**を更新してください。
-- 新しい設定項目を追加したら、`ui/app.js` の該当ページと、必要なら `src-tauri/src/main.rs` の `Settings` も更新します。
+- `ui/shared/i18n.js` に日本語（`ja`）・英語（`en`）・中国語（繁体字 `zh-hant`・簡体字 `zh-hans`）があります。UI の文言を追加・変更したら**4 言語すべて**を更新してください（キーの欠落は `ui` のテストが検出します）。
+- 画面は `ui/src` の React + shadcn/ui です（`app/` はストア、`pages/` は 5 画面、`components/ui` は shadcn のプリミティブ）。初回だけ `npm ci --prefix ui` を実行し、`npm --prefix ui run dev` でモックブリッジを使ったブラウザ確認、`npm --prefix ui run typecheck`、`npm --prefix ui run build` が使えます。新しい設定項目を追加したら該当ページと、必要なら `src-tauri/src/main.rs` の `Settings` も更新します。
 - 利用規約と PLaMo コミュニティライセンスへのリンクは、ライセンス上の意味があるので勝手に削らないでください。オーバーレイにはクレジットを表示しません。PFN へのクレジットはアプリの「情報」画面、README、公式サイトの「Built with PLaMo」で行うので、こちらは残してください。
 
 ## コミットメッセージ
@@ -173,7 +173,7 @@ PR を出す前に、次を確認してください。
 
 - `cargo test -p overlaysubs-core` が通る。
 - 秘密情報（API キー、トークン、個人情報、ローカルのパス）を含めていない。
-- UI の文言を変更した場合、`ui/i18n.js` の英語と日本語の両方を更新した。
+- UI の文言を変更した場合、`ui/shared/i18n.js` の 4 言語（`ja` / `en` / `zh-hant` / `zh-hans`）をすべて更新した。
 - 動作やインストール手順が変わる場合、docs/index.html / docs/ja/index.html（利用者向け）と README.md（英語）/ README.ja.md（日本語）（開発者向け）を更新した。
 - ライセンスや利用規約（`licenses/`、PLaMo コミュニティライセンスへのリンク）に関わる変更は、その理由を PR に書いた。
 - `CHANGELOG.md` への追記は不要（リリースノートは PR タイトルから自動生成されます）。
