@@ -184,9 +184,6 @@ export function SettingsProvider({
     s.settings.overlay = overlayConfig(s.settings.overlay)
     settingsRef.current = s.settings
     setSnapshot(s)
-    if (s.settings.source.kind === "app") {
-      setApps(await invoke("audio_apps").catch(() => []))
-    }
   }, [settle])
 
   const run = React.useCallback<StoreValue["run"]>(
@@ -277,6 +274,28 @@ export function SettingsProvider({
     if (initial.terms_accepted) checkUpdate()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  // The app list belongs to the "app audio" source: it is listed only while that source is
+  // chosen (on macOS enumerating it asks for the Screen Recording permission), and again every
+  // time the source is switched back to it, so a newly started app shows up without a reload.
+  const sourceKind = snapshot.settings.source.kind
+  React.useEffect(() => {
+    if (sourceKind !== "app") return
+    let cancelled = false
+    void invoke("audio_apps").then(
+      (list) => {
+        if (!cancelled) setApps(list)
+      },
+      (e) => {
+        if (cancelled) return
+        setApps([])
+        toast(i18nRef.current.errText(e), "error")
+      },
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [sourceKind, toast])
 
   // --- events ----------------------------------------------------------------------------
   React.useEffect(() => {
