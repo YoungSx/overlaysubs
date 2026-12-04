@@ -22,7 +22,7 @@ const SOURCE_OPTIONS: { value: SourceKind; labelKey: string; icon: React.Element
 const AUTO = "__auto"
 
 export function TranslatePage() {
-  const { i18n, snapshot, commit, history, apps } = useStore()
+  const { i18n, snapshot, commit, history, apps, refreshApps } = useStore()
   const { t } = i18n
   const s = snapshot.settings
   const { ready } = setupState(snapshot)
@@ -130,6 +130,9 @@ export function TranslatePage() {
                   value={s.source.device}
                   placeholder={t("choose_app")}
                   onChange={(v) => void commit((d) => (d.source.device = v))}
+                  onOpenChange={(open) => {
+                    if (open) void refreshApps()
+                  }}
                   options={deviceOptions}
                   className="min-w-0 flex-1"
                 />

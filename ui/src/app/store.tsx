@@ -1,4 +1,5 @@
 import * as React from "react"
+import { useAudioApps } from "@/app/use-audio-apps"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { invoke, listen } from "@/lib/bridge"
 import { translator, type I18n } from "@/lib/i18n"
@@ -28,6 +29,7 @@ interface StoreValue {
   setPage: (p: Page) => void
   history: Entry[]
   apps: [string, string][]
+  refreshApps: () => Promise<void>
   progress: Record<string, DownloadProgress>
   update: UpdateInfo | null
   updateState: "idle" | "downloading" | "ready" | "failed"
@@ -73,7 +75,6 @@ export function SettingsProvider({
 }) {
   const [snapshot, setSnapshot] = React.useState<Snapshot>(initial)
   const [history, setHistory] = React.useState<Entry[]>([])
-  const [apps, setApps] = React.useState<[string, string][]>([])
   const [progress, setProgress] = React.useState<Record<string, DownloadProgress>>({})
   const [update, setUpdate] = React.useState<UpdateInfo | null>(null)
   const [updateState, setUpdateState] = React.useState<StoreValue["updateState"]>("idle")
@@ -102,6 +103,13 @@ export function SettingsProvider({
       else toastApi.success(message)
     },
     [toastApi],
+  )
+
+  // Enumerating apps on macOS may request Screen Recording permission. Keep it scoped to
+  // the app picker, and stop polling while another page or audio source is selected.
+  const { apps, refreshApps } = useAudioApps(
+    page === "translate" && snapshot.settings.source.kind === "app",
+    (error) => toast(i18nRef.current.errText(error), "error"),
   )
 
   const applyLocal = React.useCallback((next: Settings) => {
@@ -184,7 +192,8 @@ export function SettingsProvider({
     s.settings.overlay = overlayConfig(s.settings.overlay)
     settingsRef.current = s.settings
     setSnapshot(s)
-  }, [settle])
+    await refreshApps()
+  }, [settle, refreshApps])
 
   const run = React.useCallback<StoreValue["run"]>(
     async (key, fn) => {
@@ -275,28 +284,6 @@ export function SettingsProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // The app list belongs to the "app audio" source: it is listed only while that source is
-  // chosen (on macOS enumerating it asks for the Screen Recording permission), and again every
-  // time the source is switched back to it, so a newly started app shows up without a reload.
-  const sourceKind = snapshot.settings.source.kind
-  React.useEffect(() => {
-    if (sourceKind !== "app") return
-    let cancelled = false
-    void invoke("audio_apps").then(
-      (list) => {
-        if (!cancelled) setApps(list)
-      },
-      (e) => {
-        if (cancelled) return
-        setApps([])
-        toast(i18nRef.current.errText(e), "error")
-      },
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [sourceKind, toast])
-
   // --- events ----------------------------------------------------------------------------
   React.useEffect(() => {
     const unlisten: (() => void)[] = []
@@ -363,6 +350,7 @@ export function SettingsProvider({
     setPage,
     history,
     apps,
+    refreshApps,
     progress,
     update,
     updateState,

@@ -14,6 +14,7 @@ export interface Option<T extends string | number> {
 export function InlineSelect<T extends string>({
   value,
   onChange,
+  onOpenChange,
   options,
   placeholder,
   ariaLabel,
@@ -22,6 +23,7 @@ export function InlineSelect<T extends string>({
 }: {
   value: T | null
   onChange: (v: T) => void
+  onOpenChange?: (open: boolean) => void
   options: Option<T>[]
   placeholder?: string
   ariaLabel: string
@@ -29,7 +31,12 @@ export function InlineSelect<T extends string>({
   disabled?: boolean
 }) {
   return (
-    <Select value={value ?? ""} onValueChange={(v) => onChange(v as T)} disabled={disabled}>
+    <Select
+      value={value ?? ""}
+      onValueChange={(v) => onChange(v as T)}
+      onOpenChange={onOpenChange}
+      disabled={disabled}
+    >
       <SelectTrigger
         size="sm"
         aria-label={ariaLabel}

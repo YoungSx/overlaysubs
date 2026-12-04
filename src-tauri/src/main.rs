@@ -273,7 +273,7 @@ fn snapshot(app: AppHandle, st: State<App>) -> Result<Snapshot, String> {
 /// does not block the main thread.
 #[tauri::command]
 async fn audio_apps() -> Result<Vec<(String, String)>, String> {
-    capture::apps()
+    tauri::async_runtime::spawn_blocking(capture::apps).await.map_err(|e| e.to_string())?
 }
 
 /// Check GitHub for a newer release; `None` when up to date or the release is unusable.
