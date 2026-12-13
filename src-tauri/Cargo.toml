@@ -33,7 +33,7 @@ sha2 = "0.11"
 sysinfo = "0.40"
 # Speaker embeddings (PoC, `diarize` feature). Shared: the static Windows build links the static CRT (/MT),
 # which the rest of the app does not.
-sherpa-onnx = { version = "=2.0.3", optional = true, default-features = false, features = ["shared"] }
+sherpa-onnx = { version = "=2.0.4", optional = true, default-features = false, features = ["shared"] }
 # Speaker segmentation (pyannote segmentation-3.0, `diarize`): the ONNX Runtime sherpa-onnx ships (1.28), loaded at run time.
 ort = { version = "=2.0.0-rc.15", optional = true, default-features = false, features = ["std", "load-dynamic", "api-28"] }
 
