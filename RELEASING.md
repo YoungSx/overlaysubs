@@ -169,12 +169,13 @@ In the UI, enable **Settings → Code security → Private vulnerability reporti
 
 ### 2.7 Create labels for dependency update PRs (optional)
 
-`.github/dependabot.yml` applies the `dependencies` / `rust` / `github-actions` labels.
+`.github/dependabot.yml` applies the `dependencies` / `rust` / `javascript` / `github-actions` labels.
 If they do not exist, no labels are applied, but Dependabot itself still works.
 
 ```bash
 gh label create dependencies    -R sp-yduck/overlaysubs --color 0366d6 --description "Dependency updates"
 gh label create rust            -R sp-yduck/overlaysubs --color dea584 --description "Rust / Cargo"
+gh label create javascript      -R sp-yduck/overlaysubs --color f1e05a --description "JavaScript / npm (ui/)"
 gh label create github-actions  -R sp-yduck/overlaysubs --color 2088ff --description "GitHub Actions"
 ```
 

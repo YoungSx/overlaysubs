@@ -164,18 +164,22 @@ struct App {
     update: Mutex<Option<update::UpdateInfo>>,
 }
 
-/// What the browser source loads: the overlay page itself, which works outside Tauri too.
+/// What the browser source loads: the overlay page itself, which works outside Tauri too. The
+/// paths mirror the layout the overlay page imports from (`overlay.js` → `../shared/*.js`), and
+/// both files are plain ES modules the settings window also uses.
 const SOURCE_FILES: &[browser_source::File] = &[
-    ("/", "text/html; charset=utf-8", include_str!("../../ui/overlay.html")),
-    ("/i18n.js", "text/javascript; charset=utf-8", include_str!("../../ui/i18n.js")),
-    ("/overlay-config.js", "text/javascript; charset=utf-8", include_str!("../../ui/overlay-config.js")),
-    ("/overlay.js", "text/javascript; charset=utf-8", include_str!("../../ui/overlay.js")),
+    ("/", "text/html; charset=utf-8", include_str!("../../ui/public/overlay.html")),
+    ("/overlay.js", "text/javascript; charset=utf-8", include_str!("../../ui/public/overlay.js")),
+    ("/shared/i18n.js", "text/javascript; charset=utf-8", include_str!("../../ui/shared/i18n.js")),
+    ("/shared/overlay-config.js", "text/javascript; charset=utf-8", include_str!("../../ui/shared/overlay-config.js")),
 ];
 
 /// Starts, moves or stops the browser source server to match the settings, and sends it the appearance.
-/// Only the overlay's own settings leave the app: the rest (folders, glossary) is not its business.
+/// Only what the overlay draws with leaves the app: its settings, and the target languages so each line can be
+/// tagged with its language. The rest (folders, glossary) is not its business.
 fn sync_browser_source(st: &App, s: &Settings) -> Result<(), String> {
-    st.source_hub.set_settings(serde_json::json!({ "overlay": s.overlay, "ui_lang": s.ui_lang }).to_string());
+    let session = serde_json::json!({ "target_lang": s.session.target_lang, "alt_target_lang": s.session.alt_target_lang });
+    st.source_hub.set_settings(serde_json::json!({ "overlay": s.overlay, "ui_lang": s.ui_lang, "session": session }).to_string());
     let mut server = st.source_server.lock().unwrap();
     if !s.browser_source {
         *server = None;
@@ -271,7 +275,7 @@ fn snapshot(app: AppHandle, st: State<App>) -> Result<Snapshot, String> {
 /// does not block the main thread.
 #[tauri::command]
 async fn audio_apps() -> Result<Vec<(String, String)>, String> {
-    capture::apps()
+    tauri::async_runtime::spawn_blocking(capture::apps).await.map_err(|e| e.to_string())?
 }
 
 /// Check GitHub for a newer release; `None` when up to date or the release is unusable.

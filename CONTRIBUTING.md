@@ -14,7 +14,7 @@ This project follows the [Contributor Covenant 2.1](CODE_OF_CONDUCT.md). Please 
 
 English is the default language of this repository. Please write issues, pull requests, and commit messages in English.
 
-Japanese is kept as a secondary language for user-facing material (`README.ja.md`, the Japanese pages in `docs/`, the Japanese terms of use, and the Japanese UI strings in `ui/i18n.js`). When you change user-facing text, update the English text first and the Japanese translation alongside it.
+Japanese is kept as a secondary language for user-facing material (`README.ja.md`, the Japanese pages in `docs/`, the Japanese terms of use, and the Japanese UI strings in `ui/shared/i18n.js`). When you change user-facing text, update the English text first and the Japanese translation alongside it.
 
 Do not translate functional data or legal texts: the terms of use (`licenses/`), the hallucination phrases and language-specific punctuation rules in `crates/core`, and model or file identifiers must stay as they are.
 
@@ -24,7 +24,7 @@ Do not translate functional data or legal texts: the terms of use (`licenses/`),
 
 - **Rust stable** (edition 2021). Install it with `rustup`.
 - **Git**. On Windows, run `git config --global core.longpaths true` (the llama.cpp submodule paths exceed Windows' MAX_PATH).
-- **Node.js 20 or later**. It is not needed by the app itself; it is only used to run the Tauri CLI through `npx`.
+- **Node.js 22.12 or later**. It builds the settings window (`ui/`) and runs the Tauri CLI through `npx`. Install the window's packages once with `npm ci --prefix ui`.
 - The first build compiles whisper.cpp and llama.cpp (ggml) from C/C++, which takes **10–20 minutes** and grows `target/` to several GB. Incremental builds after that take seconds to a few tens of seconds.
 
 ### Windows
@@ -51,11 +51,14 @@ Not a distribution target (development builds may work but are unsupported). For
 
 ## Tests
 
-Core tests that need no network (these are what CI runs on pull requests).
+Core tests that need no network, and the settings window's tests (these are what CI runs on pull requests; CI also builds the window).
 
 ```bash
 cargo test -p overlaysubs-core
+npm test                           # settings window (ui/)
 ```
+
+Everything below that compiles the `overlaysubs` crate (its tests, the end-to-end test, `cargo build`) embeds the built settings window from `ui/dist`, so run `npm run build` once first; `scripts/bench.sh` does it for you.
 
 `overlaysubs-core` covers tier selection, model definitions, PFML3 prompts, utterance segmentation, sessions, and SRT export.
 
@@ -81,7 +84,7 @@ cargo build -p overlaysubs         # check that it compiles
 
 ## Build and run
 
-During development the fastest way to start is Tauri's dev mode. Add GPU features as needed.
+During development the fastest way to start is Tauri's dev mode. Add GPU features as needed. It builds the settings window once when it starts, so restart it after you change `ui/src`; for the window alone, `npm run dev` previews it in a browser against a mock of the app.
 
 ```bash
 # settings window + overlay
@@ -106,7 +109,7 @@ You can also `cargo install tauri-cli --version "^2" --locked` and use `cargo ta
 | `crates/core/` | Engine-independent logic: tier selection (`tier.rs`), model definitions (`registry.rs`), PFML3 prompts (`pfml.rs`), utterance segmentation (`endpoint.rs`), sessions (`session.rs`), SRT/TXT export (`export.rs`) |
 | `src-tauri/src/` | The Tauri app: `main.rs` (settings, commands, tray, hotkeys), `capture.rs` (WASAPI loopback / microphone), `engine.rs` (whisper.cpp / llama.cpp adapters), `download.rs` (resumable downloads with SHA-256 verification), `hw.rs` (hardware detection) |
 | `src-tauri/capabilities/` | Tauri permissions. Update this when you use a new API. |
-| `ui/` | Settings window and overlay: plain HTML/JS/CSS with no build step. The strings live in `ui/i18n.js` (Japanese and English). |
+| `ui/` | Settings window (React 19 + TypeScript + Tailwind CSS v4 + shadcn/ui, built by Vite) and the overlay page (`ui/public`, plain ES modules). Shared strings live in `ui/shared/i18n.js`; `ui/dev/mock-tauri.js` simulates the Tauri bridge for `npm run dev`. |
 | `models.json` | Model definitions (URL, size, SHA-256, tier). |
 | `licenses/` | OverlaySubs Terms of Use (Japanese and English). The PLaMo Community License (revised November 9, 2026) is linked, not bundled. |
 | `scripts/` | Helper scripts for releases and bundling (`version.sh` prints the version, `set-version.sh` updates it). |
@@ -123,8 +126,8 @@ You can also `cargo install tauri-cli --version "^2" --locked` and use `cargo ta
 
 ## UI and language
 
-- `ui/i18n.js` contains English (`en`) and Japanese (`ja`). When you add or change UI text, update **both**.
-- When you add a setting, update the matching page in `ui/app.js` and, if needed, `Settings` in `src-tauri/src/main.rs`.
+- `ui/shared/i18n.js` contains Japanese (`ja`), English (`en`), and Chinese Traditional / Simplified (`zh-hant`, `zh-hans`). When you add or change UI text, update **all four** (the shared key test in `ui/src` catches misses).
+- The window is React + shadcn/ui under `ui/src` (`app/` for the store, `pages/` for the five screens, `components/ui` for the vendored shadcn primitives). Run `npm ci --prefix ui` once, then `npm --prefix ui run dev` for a browser preview against the mock bridge, `npm --prefix ui run typecheck`, or `npm --prefix ui run build`. When you add a setting, update its page and, if needed, `Settings` in `src-tauri/src/main.rs`.
 - Do not remove the terms of use or the link to the PLaMo Community License; they have licensing significance. The overlay itself no longer shows a credit; the project credits PFN as "Built with PLaMo" on the About screen, in the README and on the site, so keep those mentions.
 
 ## Commit messages
@@ -149,7 +152,7 @@ The existing history is in Japanese, the project's original working language. Do
 1. Fork the repository and create a working branch from `main` (e.g. `feat/silero-vad`, `fix/windows-paths`).
 2. Commit your changes.
 3. Open a pull request against `main` with an English title (it becomes the release note entry). Fill in the checklist in the template.
-4. **CI (`cargo test -p overlaysubs-core`) must pass.**
+4. **CI (`cargo test -p overlaysubs-core`, and the settings window's tests and build) must pass.**
 5. Address the review comments.
 
 Changes that touch `src-tauri/`, native dependencies (whisper.cpp / llama.cpp), or bundle configuration may prompt a maintainer to add the **`ci:build` label** and run the Windows / macOS release build (the `build` job in `.github/workflows/release.yml`). It also works for pull requests from forks, and the installers are kept as artifacts of that run, so you can install and test them on real hardware before merging (`verify` / `publish` are skipped and no release is created). If you want a build, say so in the pull request description.
@@ -164,7 +167,8 @@ Before opening a pull request, check the following.
 
 - `cargo test -p overlaysubs-core` passes.
 - No secrets (API keys, tokens, personal information, local paths) are included.
-- If you changed UI text, you updated both English and Japanese in `ui/i18n.js`.
+- If you changed UI text, you updated all four languages (`ja` / `en` / `zh-hant` / `zh-hans`) in `ui/shared/i18n.js`.
+- If you changed the window, `npm --prefix ui run typecheck` and `npm test --prefix ui` pass.
 - If behaviour or installation steps change, you updated the end-user docs (`docs/index.html` / `docs/ja/index.html`) and `README.md` (English) / `README.ja.md` (Japanese) (for developers).
 - If your change affects licenses or the terms of use (`licenses/`, the link to the PLaMo Community License), you explained why in the pull request.
 - There is no changelog file to update: the release notes are generated from the pull request titles.
@@ -172,7 +176,7 @@ Before opening a pull request, check the following.
 ### Formatting
 
 - Rust: `cargo fmt` is recommended (**not yet enforced in CI**). Fixing `cargo clippy` warnings is welcome too.
-- Indentation: 4 spaces for Rust, 2 spaces for JS / HTML / CSS. Line endings are LF and the encoding is UTF-8 (see [.editorconfig](.editorconfig)).
+- Indentation: 4 spaces for Rust, 2 spaces for JS / TS / HTML / CSS. Line endings are LF and the encoding is UTF-8 (see [.editorconfig](.editorconfig)).
 - Markdown may keep trailing whitespace (the [.editorconfig](.editorconfig) sets `trim_trailing_whitespace = false`).
 
 ### Code of conduct

@@ -10,7 +10,10 @@
 # (cargo honours CARGO_HOME). Run it from anywhere; it writes
 # <repo root>/THIRD_PARTY_NOTICES.md.
 #
-# Requirements: bash, cargo, jq, awk, sed, sort, find. `git` is used to read the
+# The settings window's JavaScript packages come from Vite's license report for
+# a production build of ui/, so run `npm ci --prefix ui` first.
+#
+# Requirements: bash, cargo, jq, awk, sed, sort, find, node. `git` is used to read the
 # pinned llama.cpp submodule commit; `curl` is used only when a license text is
 # not shipped by any crate in the local cargo cache (currently
 # LGPL-2.1-or-later and MIT-0). To regenerate offline, put those texts at
@@ -19,7 +22,8 @@
 #
 # The output is deterministic: it depends only on Cargo.lock, the license files
 # in the cargo cache (including the whisper.cpp / llama.cpp checkouts),
-# models.json, licenses/onnxruntime/, the fallback license texts, and the Vulkan SDK pin in
+# models.json, licenses/onnxruntime/, licenses/shadcn-ui/, ui/package-lock.json and the
+# license files of the installed npm packages, the fallback license texts, and the Vulkan SDK pin in
 # .github/workflows/release.yml (the version of the bundled Vulkan loader,
 # which has no version number of its own in the file name). No timestamps,
 # tool versions or absolute host paths are written.
@@ -35,7 +39,11 @@ need() {
     exit 1
   }
 }
-for tool in cargo jq awk sed sort find mktemp; do need "$tool"; done
+for tool in cargo jq awk sed sort find mktemp node; do need "$tool"; done
+[ -d "$root/ui/node_modules" ] || {
+  printf 'error: run `npm ci --prefix ui` first; the npm packages are read from ui/node_modules\n' >&2
+  exit 1
+}
 
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT INT TERM
@@ -388,7 +396,92 @@ resolve_license_text() {
 }
 
 # ---------------------------------------------------------------------------
-# 4. Compose THIRD_PARTY_NOTICES.md
+# 4. JavaScript packages bundled into the settings window
+# ---------------------------------------------------------------------------
+# Vite's license report lists exactly the npm packages that end up in the
+# bundle, each with its own license file. It cannot see the two style sheets
+# imported from CSS or the shadcn/ui components copied into the source tree,
+# so those are added by hand.
+printf '==> vite build (license report)\n' >&2
+(cd "$root/ui" && node --input-type=module -e '
+  import { build } from "vite"
+  await build({ logLevel: "error", build: { license: true, outDir: process.argv[1], emptyOutDir: true } })
+' "$tmp/ui-dist")
+
+cat > "$tmp/js-notices.mjs" <<'JS'
+import { readFileSync } from "node:fs"
+const [report, ui, shadcn] = process.argv.slice(2)
+const clean = (t) => t.replace(/\r\n?/g, "\n").replace(/[ \t]+$/gm, "").trim()
+const byName = (a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+
+const md = readFileSync(report, "utf8")
+const heads = [...md.matchAll(/^## (.+) - (\S+) \((.+)\)$/gm)]
+if (!heads.length) throw new Error("no packages in Vite's license report")
+const pkgs = heads.map((m, i) => ({
+  name: m[1], version: m[2], license: m[3],
+  text: clean(md.slice(m.index + m[0].length, heads[i + 1]?.index ?? md.length)),
+}))
+for (const name of ["tailwindcss", "tw-animate-css"]) {
+  const dir = `${ui}/node_modules/${name}`
+  const pj = JSON.parse(readFileSync(`${dir}/package.json`, "utf8"))
+  pkgs.push({ name, version: pj.version, license: pj.license, text: clean(readFileSync(`${dir}/LICENSE`, "utf8")) })
+}
+pkgs.push({ name: "shadcn/ui", version: "-", license: "MIT", text: clean(readFileSync(shadcn, "utf8")) })
+pkgs.sort(byName)
+
+const out = []
+const p = (s = "") => out.push(s)
+p("## 5. JavaScript packages (settings window)")
+p()
+p("The settings window is a web page built from `ui/` with Vite and embedded in")
+p("the application binary. Its production bundle contains the npm packages below,")
+p("as listed by Vite's license report (packages that tree-shaking leaves out are")
+p("not listed), the Tailwind CSS and tw-animate-css style sheets, and UI")
+p("components copied from shadcn/ui into `ui/src/components/ui`. The subtitle")
+p("overlay uses no third-party code.")
+p()
+p(`- Packages: **${pkgs.length}**`)
+p()
+p("| Package | Version | License |")
+p("|---|---|---|")
+for (const k of pkgs) p(`| \`${k.name}\` | ${k.version} | ${k.license} |`)
+p()
+p("Each text below is the license file shipped in the package (for shadcn/ui, the")
+p("license file of its repository); packages that ship an identical file share")
+p("one copy.")
+p()
+
+const groups = new Map()
+for (const k of pkgs.filter((k) => k.text)) groups.set(k.text, [...(groups.get(k.text) ?? []), k])
+const sorted = [...groups].sort(([, a], [, b]) => b.length - a.length || byName(a[0], b[0]))
+sorted.forEach(([text, ks], i) => {
+  const licenses = [...new Set(ks.map((k) => k.license))].join(" / ")
+  p(`### 5.${i + 1} ${licenses} (${ks.length} ${ks.length === 1 ? "package" : "packages"})`)
+  p()
+  p("Applies to the following packages (name version):")
+  p()
+  p("```text")
+  for (const k of ks) p(k.version === "-" ? k.name : `${k.name} ${k.version}`)
+  p("```")
+  p()
+  p("```text")
+  p(text)
+  p("```")
+  p()
+})
+for (const k of pkgs.filter((k) => !k.text)) {
+  const pj = JSON.parse(readFileSync(`${ui}/node_modules/${k.name}/package.json`, "utf8"))
+  const author = (typeof pj.author === "string" ? pj.author : pj.author?.name ?? "").replace(/\s*[<(].*$/, "")
+  p(`\`${k.name}\` ${k.version} ships no license file; its package.json declares`)
+  p(`${k.license}${author ? `, author ${author}` : ""}. The ${k.license} text is reproduced in [§4](#4-license-texts).`)
+  p()
+}
+process.stdout.write(out.join("\n"))
+JS
+node "$tmp/js-notices.mjs" "$tmp/ui-dist/.vite/license.md" "$root/ui" "$root/licenses/shadcn-ui/LICENSE.md" > "$tmp/js-section.md"
+
+# ---------------------------------------------------------------------------
+# 5. Compose THIRD_PARTY_NOTICES.md
 # ---------------------------------------------------------------------------
 printf '==> composing %s\n' "$out" >&2
 {
@@ -414,6 +507,10 @@ apply to the distributed builds.
 - **Rust dependencies.** The application statically links the third-party Rust
   crates listed in [§3](#3-rust-dependency-inventory). All of them are covered
   by the license texts reproduced in [§4](#4-license-texts).
+- **JavaScript packages.** The settings window, embedded in the application,
+  bundles npm packages such as React and Radix UI, the Tailwind CSS style sheet
+  and components copied from shadcn/ui. They and their license texts are listed
+  in [§5](#5-javascript-packages-settings-window).
 - **Where this notice is installed.** The installers bundle this file so that it
   is available on end-user machines: Windows places it in the installation
   directory next to `overlaysubs.exe`; macOS places it at
@@ -658,6 +755,9 @@ SECTION2
     cat "$tmp/license-text.txt"
     printf '```\n\n'
   done < "$tmp/terms-sorted.tsv"
+
+  # --- §5 JavaScript packages -----------------------------------------------
+  cat "$tmp/js-section.md"
 } > "$tmp/THIRD_PARTY_NOTICES.md"
 
 mv "$tmp/THIRD_PARTY_NOTICES.md" "$out"

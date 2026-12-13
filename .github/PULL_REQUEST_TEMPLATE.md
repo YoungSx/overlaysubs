@@ -17,6 +17,7 @@
 <!-- Describe the commands you ran and their results. -->
 
 - [ ] `cargo test -p overlaysubs-core` passes
+- [ ] If I changed the settings window (`ui/`), `npm test` and `npm run build` pass
 - [ ] I confirmed that it starts with `cargo build -p overlaysubs` (or `npx --yes @tauri-apps/cli@^2 dev`)
 - [ ] If an installer build is needed, I asked for one with the `ci:build` label in the pull request description
 - [ ] Manual checks I performed:
@@ -35,7 +36,7 @@ $ cargo test -p overlaysubs-core
 ## Checklist
 
 - [ ] No secrets (API keys, tokens, personal information, local absolute paths) are included
-- [ ] If I changed UI text, I updated both English (`en`) and Japanese (`ja`) in `ui/i18n.js`
+- [ ] If I changed UI text, I updated all four languages (`ja` / `en` / `zh-hant` / `zh-hans`) in `ui/shared/i18n.js`
 - [ ] If behaviour, installation steps, or requirements change, I updated README.md (English) / README.ja.md (Japanese) / docs/index.html / docs/ja/index.html
 - [ ] If I changed `models.json`, the pinned commit URLs, sizes, and SHA-256 values match the actual files (no `/resolve/main/`)
 - [ ] This does not affect licenses or the terms of use (`licenses/`, the link to the PLaMo Community License, the `Built with PLaMo` credit, the consent flow). If it does, I explained why above

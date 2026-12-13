@@ -29,6 +29,8 @@ export OVERLAYSUBS_OUT="$root/target/bench/$(git -C "$root" rev-parse --short HE
 export OVERLAYSUBS_WAV="$(abs "$1")"
 export OVERLAYSUBS_BASELINE="${2:+$(abs "$2")}"
 cd "$root"
+# The app crate embeds the built settings window (ui/dist) when it compiles.
+[ -f ui/dist/index.html ] || { npm ci --prefix ui && npm run build; }
 # --release: a debug build also compiles whisper.cpp and llama.cpp unoptimized.
 cargo test --release -p overlaysubs ${BENCH_FEATURES:+--features "$BENCH_FEATURES"} bench_report -- --ignored --nocapture
 echo "report: $OVERLAYSUBS_OUT"

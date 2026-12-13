@@ -1,5 +1,8 @@
 // The same page is the desktop overlay (inside Tauri) and a streaming app's browser source, where the app's
 // local server sends the same events over SSE and there is no window to drag, scroll or click through.
+import { I18N, detectUiLang, translationLang } from "../shared/i18n.js";
+import { SPEAKER_COLORS, overlayConfig } from "../shared/overlay-config.js";
+
 const tauri = window.__TAURI__;
 const sse = tauri ? null : new EventSource("/events");
 // Failures go to the app's log file: this window has no place to show them.
@@ -14,6 +17,7 @@ document.body.classList.toggle("source", !tauri);
 
 let cfg = overlayConfig();
 let uiLang = "en";
+let session = null; // the target languages, to tag each translation with its language
 // Set while the appearance settings are open, so changes can be checked with translation stopped.
 let preview = false;
 const caps = new Map(); // id -> caption
@@ -58,6 +62,7 @@ function apply(settings) {
   const anchor = follow ? null : visibleAnchor();
   cfg = overlayConfig(settings.overlay);
   uiLang = settings.ui_lang || detectUiLang(navigator.languages);
+  session = settings.session ?? null;
   document.documentElement.lang = uiLang || "en";
   showGrip();
   const r = document.documentElement.style;
@@ -80,16 +85,21 @@ function apply(settings) {
   restoreAnchor(anchor);
 }
 
-/** Speaker colors: the caption gets spk-N from its color slot (see overlay.html); the session hands out free slots. */
-const speakerClass = (c) => (c.color == null ? "" : ` spk-${c.color % 6}`);
+/** ` lang="…"` for a language code; anything else is dropped rather than written into the markup. */
+const langAttr = (code) => (code && /^[A-Za-z0-9-]+$/.test(code) ? ` lang="${code}"` : "");
 
-const captionHtml = (c) =>
-  `<div class="cap ${c.stage}${speakerClass(c)}"${c.id == null ? "" : ` data-id="${c.id}"`}>${cfg.showSource ? `<span class="src">${esc(c.source)}</span>` : ""}<span class="tr">${esc(c.translation)}</span></div>`;
+const captionHtml = (c) => {
+  // Speaker colors: the caption takes the color of its slot; the session hands out free slots.
+  const spk = c.color == null ? null : SPEAKER_COLORS[c.color % SPEAKER_COLORS.length];
+  const trLang = c.trLang ?? (c.lang && session ? translationLang(c.lang, session) : null);
+  const attrs = (spk ? ` style="--spk: ${spk}"` : "") + (c.id == null ? "" : ` data-id="${c.id}"`);
+  return `<div class="cap ${c.stage}${spk ? " spk" : ""}"${attrs}>${cfg.showSource ? `<span class="src"${langAttr(c.lang)}>${esc(c.source)}</span>` : ""}<span class="tr"${langAttr(trLang)}>${esc(c.translation)}</span></div>`;
+};
 
 /** Two sample captions so the "lines" setting is previewed too (real captions take priority). */
 function previewHtml() {
   return [1, 2]
-    .map((n) => ({ stage: "final", source: t(`preview_src_${n}`), translation: t(`preview_tr_${n}`) }))
+    .map((n) => ({ stage: "final", lang: t("preview_src_lang"), trLang: uiLang, source: t(`preview_src_${n}`), translation: t(`preview_tr_${n}`) }))
     .slice(-cfg.lines)
     .map(captionHtml)
     .join("");

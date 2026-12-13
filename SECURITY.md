@@ -32,7 +32,7 @@ Include the following where possible:
 
 We consider vulnerabilities in the following areas:
 
-- **The app itself** (the Rust code in `src-tauri/`, the HTML/JS in `ui/`): audio capture, Tauri IPC commands, window settings, permission (capability) configuration in `src-tauri/capabilities/`, and so on.
+- **The app itself** (the Rust code in `src-tauri/`, and in `ui/` the settings window (React / TypeScript, bundled with Vite) and the overlay): audio capture, Tauri IPC commands, window settings, permission (capability) configuration in `src-tauri/capabilities/`, and so on.
 - **Model downloads and integrity**: URL pinning in `models.json`, SHA-256 verification, resume handling (`.part` files), path handling for download destinations.
 - **Local data privacy**: audio, transcripts, and translations are not sent anywhere; there is no telemetry; and the storage location and contents of settings, history, and `terms-accepted`.
 - **Distribution artifacts**: the layout of the installers (NSIS / MSI) and the `.dmg`, and bundle configuration.
@@ -43,7 +43,7 @@ We consider vulnerabilities in the following areas:
 The following are generally out of scope. If they affect this app, we still welcome a report.
 
 - Model quality, translation errors, and hallucination. Report them to the upstream projects (whisper.cpp / Silero VAD / PLaMo) or the model providers.
-- Vulnerabilities in upstream dependencies (Tauri, cpal, whisper-rs, llama-cpp-2, and so on) themselves. Report them upstream (reports about their impact on this app are welcome).
+- Vulnerabilities in upstream dependencies (Tauri, cpal, whisper-rs, llama-cpp-2, React, Radix UI, and so on) themselves. Report them upstream (reports about their impact on this app are welcome).
 - **SmartScreen / Gatekeeper warnings.** This is expected behaviour because the distributed builds are unsigned and not notarized, and it is not a security defect. Instructions are in [Warnings on the official site](https://sp-yduck.github.io/overlaysubs/#warning).
 - Problems with third-party loopback (virtual audio) devices or drivers.
 - Phishing, social engineering, and physical access.

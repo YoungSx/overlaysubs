@@ -208,7 +208,7 @@
           <h3>First-run setup</h3>
           <p>Launch the app, accept the terms, then in "Set up models" go through "Check this PC" → "Download models" (several GB, a few minutes to a quarter of an hour). Optionally run "Measure speed".</p>
           <figure>
-            <img src="images/ui-model-setup.png" width="1960" height="1840" loading="lazy" alt="The Set up models screen. Three steps are listed: check this PC, download models, and measure speed (optional). The Whisper, PLaMo and VAD models are shown as downloaded.">
+            <img src="images/ui-model-setup.png" width="2770" height="1558" loading="lazy" alt="The Set up models screen. Three steps are listed at the top: Check this PC, Download models and Check speed (optional). This PC's processor, memory and GPU are shown with the High tier, and the Whisper, PLaMo and VAD models are shown as downloaded.">
             <figcaption>Set up models. It detects your hardware and picks models that fit your tier.</figcaption>
           </figure>
         </div>
@@ -237,28 +237,28 @@
             <li><strong>Translation tuning</strong>: Japanese politeness (polite / plain), glossary (one "source=translation" per line), topic (a hint for the translator), use the previous utterance as context. Changes made while translating apply from the next utterance</li>
             <li><strong>Speaker colors</strong> (optional, in Translation tuning): each speaker's captions get their own color, and a caption is cut where another speaker takes over. Its two small models ship with the app (about 34 MB); it uses about 100 MB more memory; it applies from the next start of translation</li>
             <li><strong>Subtitles</strong>: show the source text; background color and opacity for the overlay and for the caption box; font, size, color, weight and line height for the translation; size and color for the original text; caption alignment, vertical position and number of lines; and how long subtitles stay after updates stop. When the lines are taller than the overlay, the scrollbar on the right or the mouse wheel scrolls through them (the wheel moves half a line per notch; with click-through off). While the subtitles keep updating, older lines stay until the line count pushes them out. While translation is stopped, opening this page shows the overlay with a sample caption so you can check your changes live</li>
-            <li><strong>Browser source</strong>: turn on "Serve the subtitles to a browser source" under "Subtitles" and add the URL shown there (default <code>http://127.0.0.1:17777/</code>) as a browser source in your streaming software. The subtitles appear on a transparent background with the appearance set in the app (the overlay background color is left out); position and size are set in the streaming software. If its browser source has a custom CSS field, that can override the look for the stream only, for example <code>:root { --size: 40px !important; }</code>. The server is off by default, listens on this PC only (127.0.0.1), and sends the subtitles and their appearance settings to whatever connects from this PC. If the port is taken, change it in the same place.</li>
+            <li><strong>Browser source</strong>: turn on "Serve the subtitles to a browser source" under "Subtitles" and add the URL shown there (default <code>http://127.0.0.1:17777/</code>) as a browser source in your streaming software. The subtitles appear on a transparent background with the appearance set in the app (the overlay background color is left out); position and size are set in the streaming software. If its browser source has a custom CSS field, that can override the look for the stream only, for example <code>:root { --size: 40px !important; }</code>. The server is off by default, listens on this PC only (127.0.0.1), and sends the subtitles, their appearance settings and the interface and translation languages to whatever connects from this PC. If the port is taken, change it in the same place.</li>
             <li><strong>Click-through</strong>: off by default. When on, mouse input passes to the window underneath (you can't interact with the overlay itself while it's on)</li>
             <li><strong>History</strong>: save recent subtitles as text / SRT</li>
             <li><strong>Interface language</strong>: English / Japanese / Chinese (Traditional and Simplified)</li>
             <li><strong>Set up models</strong>: the Whisper / PLaMo / VAD model, and "Runs on" (Auto / GPU / CPU) for Whisper and PLaMo next to each model; VAD always runs on the CPU</li>
-            <li><strong>Advanced</strong>: model folder</li>
+            <li><strong>Model folder</strong>: "Folder" at the bottom of "Set up models"</li>
           </ul>
           <figure>
-            <img src="images/ui-settings.png" width="1960" height="1508" loading="lazy" alt="The Translation tab of Settings, showing audio input, language and translation tuning settings, and a list of recent subtitles (source and translation).">
-            <figcaption>Settings (Translation): languages, translation tuning and recent subtitles.</figcaption>
+            <img src="images/ui-settings.png" width="2514" height="1414" loading="lazy" alt="The Translate page of Settings while translating: audio input set to system audio, translation into Japanese (English when the speech is already Japanese), the collapsed Translation tuning section and the hotkey. The sidebar has the overlay and click-through switches and the Stop button.">
+            <figcaption>Settings (Translate): audio input, languages, translation tuning and the hotkey.</figcaption>
           </figure>
         </div>
 
         <div class="block">
           <h3>New version notifications</h3>
-          <p>At startup the app checks once for a newer version and, if there is one, shows an "Update available" banner at the top of Settings with the latest and current version. Click "Open release page" to open the release page, or "Later" to dismiss it (it stays hidden until the next launch). Unless you turn off "Download new versions automatically" on the About page, the installer is downloaded in the background and the banner then offers "Quit and install", which starts the installer and closes the app. Nothing is installed until you click it. With the setting off, the banner has a "Download" button that starts the same download.</p>
+          <p>At startup the app checks once for a newer version and, if there is one, shows an "Update available" banner at the top of Settings with the latest and current version. Click "Open release page" to open the release page, or the × button to dismiss it (it stays hidden until the next launch). You can also check at any time with "Check for updates" on the About page. Unless you turn off "Download new versions automatically" on the About page, the installer is downloaded in the background and the banner then offers "Quit and install", which starts the installer and closes the app. Nothing is installed until you click it. With the setting off, the banner has a "Download" button that starts the same download.</p>
         </div>
 
         <div class="block">
           <p>
             Audio, transcripts and translations are never sent anywhere. There is no telemetry.
-            The only network access is the model download, one anonymous GitHub API request at startup to check for a newer release, and, unless turned off, the download of that release's installer from GitHub (none of these send an account, token or personal data; if they fail, nothing happens).
+            The only network access is the model download, one anonymous GitHub API request at startup (and when you click "Check for updates") to check for a newer release, and, unless turned off, the download of that release's installer from GitHub (none of these send an account, token or personal data; if they fail, nothing happens).
             Once the models are downloaded, the app works offline.
           </p>
         </div>
@@ -345,8 +345,8 @@
               </thead>
               <tbody>
                 <tr><th scope="row">High</th><td>Whisper large-v3-turbo + PLaMo 3 Translate 8B</td><td class="num">~6.9 GB</td><td class="num">10 GB+</td></tr>
-                <tr><th scope="row">Mid</th><td>Whisper large-v3-turbo (Q5_0) + PLaMo 3 Translate 2B</td><td class="num">~2.4 GB</td><td class="num">5 GB+</td></tr>
-                <tr><th scope="row">Low</th><td>Whisper small + PLaMo 3 Translate 2B</td><td class="num">~2.3 GB</td><td class="num">5 GB+</td></tr>
+                <tr><th scope="row">Balanced</th><td>Whisper large-v3-turbo (Q5_0) + PLaMo 3 Translate 2B</td><td class="num">~2.4 GB</td><td class="num">5 GB+</td></tr>
+                <tr><th scope="row">Light</th><td>Whisper small + PLaMo 3 Translate 2B</td><td class="num">~2.3 GB</td><td class="num">5 GB+</td></tr>
                 <tr><th scope="row">CPU</th><td>Whisper base + PLaMo 3 Translate 0.8B</td><td class="num">~0.7 GB</td><td class="num">2 GB+</td></tr>
               </tbody>
             </table>
@@ -355,7 +355,7 @@
             Sizes are the sum of the sizes declared in <code>models.json</code> (including Silero VAD, about 0.9 MB). Running "Check this PC" during first-run setup determines your tier from the hardware and picks the models. You can change the Whisper / PLaMo models individually in Settings and pick where each one runs (Auto / GPU / CPU; VAD is CPU-only); changing a model or where it runs takes effect after you stop and start translating. The result is cached in <code>hardware.json</code> in the config folder, so later launches show it without probing again; run "Check again" after changing the hardware.
           </p>
           <p class="muted">
-            Tier guide: High is 12 GB+ VRAM, Mid is 8 GB VRAM, Low is 4–6 GB VRAM, and CPU is for no GPU or under 4 GB VRAM (Apple Silicon is judged by memory size).
+            Tier guide: High is 12 GB+ VRAM, Balanced is 8 GB VRAM, Light is 4–6 GB VRAM, and CPU is for no GPU or under 4 GB VRAM (Apple Silicon is judged by memory size).
           </p>
         </div>
       </div>
@@ -388,7 +388,7 @@
           <div>
             <h3>App code</h3>
             <p><strong>MIT License</strong>. The full text is in <a href="https://github.com/sp-yduck/overlaysubs/blob/main/LICENSE">LICENSE</a>.</p>
-            <p>Licenses for bundled third-party software such as whisper.cpp / llama.cpp / ggml (MIT) and the Windows Vulkan loader (Apache-2.0) are collected in
+            <p>Licenses for bundled third-party software such as whisper.cpp / llama.cpp / ggml (MIT), the Windows Vulkan loader (Apache-2.0) and the settings window's JavaScript libraries (React, Radix UI and others) are collected in
               <a href="https://github.com/sp-yduck/overlaysubs/blob/main/THIRD_PARTY_NOTICES.md">THIRD_PARTY_NOTICES.md</a>.
               The Whisper models (MIT) and Silero VAD (MIT) follow their own licenses.</p>
           </div>
@@ -446,7 +446,7 @@
         </details>
         <details>
           <summary>Does it work offline?</summary>
-          <p>Yes. Once the models are downloaded, transcription and translation work without a network. The startup version check does use the network, but if it can't reach GitHub nothing is shown and nothing else is affected. Audio, transcripts and translations are never sent anywhere.</p>
+          <p>Yes. Once the models are downloaded, transcription and translation work without a network. The version check at startup (or from "Check for updates") does use the network, but if it can't reach GitHub nothing is shown and nothing else is affected. Audio, transcripts and translations are never sent anywhere.</p>
         </details>
         <details>
           <summary>Can I use it commercially?</summary>
@@ -458,7 +458,7 @@
         </details>
         <details>
           <summary>I turned on click-through and now I can't interact with the overlay.</summary>
-          <p>While click-through is on, mouse input passes to the window underneath, so you can't interact with the overlay itself. Turn click-through off under "Subtitles" in Settings, turn the overlay on with the switch above the Start button if it is hidden, then drag it into place (see <a href="#usage">Usage</a>).</p>
+          <p>While click-through is on, mouse input passes to the window underneath, so you can't interact with the overlay itself. Turn click-through off with its switch in the Settings sidebar, above the Start button; turn the overlay on with the switch next to it if it is hidden, then drag it into place (see <a href="#usage">Usage</a>).</p>
         </details>
         <details>
           <summary>How do I update to a new version?</summary>

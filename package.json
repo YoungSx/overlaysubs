@@ -1,0 +1,11 @@
+{
+  "name": "overlaysubs",
+  "private": true,
+  "description": "Root manifest so the Tauri CLI runs its build hooks from the repository root; the settings window lives in ui/.",
+  "scripts": {
+    "dev": "npm --prefix ui run dev",
+    "build": "npm --prefix ui run build",
+    "typecheck": "npm --prefix ui run typecheck",
+    "test": "npm --prefix ui run test"
+  }
+}

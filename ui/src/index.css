@@ -1,0 +1,152 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* OverlaySubs runs on a desktop, so the theme follows the system appearance rather than a switch. */
+@theme inline {
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-live: var(--live);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/* The colors of the window before the rebuild (style.css on main until #100): cool grays and a
+   blue accent. shadcn's extra surfaces (secondary, muted, accent) take the old sidebar gray in light
+   and the old border gray in dark, the nearest old colors that still read against a card. */
+:root {
+  --radius: 0.625rem;
+  --background: #f6f7f9;
+  --foreground: #1b1f27;
+  --card: #ffffff;
+  --card-foreground: #1b1f27;
+  --popover: #ffffff;
+  --popover-foreground: #1b1f27;
+  --primary: #2f7de1;
+  --primary-foreground: #ffffff;
+  --secondary: #eceff3;
+  --secondary-foreground: #1b1f27;
+  --muted: #eceff3;
+  --muted-foreground: #6b7280;
+  --accent: #eceff3;
+  --accent-foreground: #1b1f27;
+  --destructive: #d64545;
+  --border: #dde1e7;
+  --input: #dde1e7;
+  --ring: #2f7de1;
+  --live: #d64545;
+  --success: #1f9d55;
+  --warning: #d98b0b;
+  --sidebar: #eceff3;
+  --sidebar-foreground: #1b1f27;
+  --sidebar-accent: #ffffff;
+  --sidebar-border: #dde1e7;
+}
+
+.dark {
+  --background: #14171d;
+  --foreground: #e8eaee;
+  --card: #1d222b;
+  --card-foreground: #e8eaee;
+  --popover: #1d222b;
+  --popover-foreground: #e8eaee;
+  --primary: #2f7de1;
+  --primary-foreground: #ffffff;
+  --secondary: #2c333f;
+  --secondary-foreground: #e8eaee;
+  --muted: #2c333f;
+  --muted-foreground: #9aa3b2;
+  --accent: #2c333f;
+  --accent-foreground: #e8eaee;
+  --destructive: #d64545;
+  --border: #2c333f;
+  --input: #2c333f;
+  --ring: #2f7de1;
+  --live: #d64545;
+  --success: #1f9d55;
+  --warning: #d98b0b;
+  --sidebar: #181c23;
+  --sidebar-foreground: #e8eaee;
+  --sidebar-accent: #1d222b;
+  --sidebar-border: #2c333f;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-synthesis-weight: none;
+    text-rendering: optimizeLegibility;
+  }
+  /* A desktop window is not a document: nothing scrolls the page itself, only the panes do. */
+  body {
+    overflow: hidden;
+  }
+  ::selection {
+    background: color-mix(in oklch, var(--primary) 22%, transparent);
+  }
+}
+
+@layer components {
+  /* The settings window never scrolls the whole page; each page owns its scroll container. */
+  .page-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklch, var(--foreground) 18%, transparent) transparent;
+  }
+  .page-scroll::-webkit-scrollbar {
+    width: 10px;
+  }
+  .page-scroll::-webkit-scrollbar-thumb {
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: content-box;
+    background-color: color-mix(in oklch, var(--foreground) 18%, transparent);
+  }
+  .page-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -62,9 +62,9 @@ body:
     attributes:
       label: Tier (shown in the settings window)
       options:
-        - High
-        - Mid
-        - Low
+        - High (高性能)
+        - Balanced (標準)
+        - Light (軽量)
         - CPU
         - Not sure
     validations:
