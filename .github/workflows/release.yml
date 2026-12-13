@@ -178,7 +178,7 @@ jobs:
       # The settings window (`ui/`) is built by the Tauri `beforeBuildCommand`
       # (`npm run build` from the repository root), so Node is needed even though the
       # Rust app itself does not depend on npm packages.
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
