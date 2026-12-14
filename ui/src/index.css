@@ -3,7 +3,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* OverlaySubs runs on a desktop, so the theme follows the system appearance rather than a switch. */
 @theme inline {
   --font-sans: ui-sans-serif, system-ui, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Consolas, monospace;

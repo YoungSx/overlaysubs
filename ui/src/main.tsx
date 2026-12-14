@@ -5,25 +5,16 @@ import { App } from "./App"
 import { invoke, installErrorReporting } from "./lib/bridge"
 import { detectUiLang } from "./lib/i18n"
 import { overlayConfig } from "./lib/overlay"
+import { applyTheme } from "./lib/theme"
 import type { Snapshot } from "./lib/types"
 
 installErrorReporting("settings page")
 
-/** The window has no theme switch: it follows the OS appearance, like the app did before. */
-function followSystemTheme() {
-  const media = window.matchMedia("(prefers-color-scheme: dark)")
-  const apply = () => {
-    document.documentElement.classList.toggle("dark", media.matches)
-    document.documentElement.style.colorScheme = media.matches ? "dark" : "light"
-  }
-  apply()
-  media.addEventListener("change", apply)
-}
-
-followSystemTheme()
+const stopPreloadTheme = applyTheme(null)
 
 async function bootstrap() {
   const snapshot: Snapshot = await invoke("snapshot")
+  stopPreloadTheme()
   snapshot.settings.overlay = overlayConfig(snapshot.settings.overlay)
   if (!snapshot.settings.ui_lang) {
     // The OS language decides the first launch's UI language; the save must not keep the window

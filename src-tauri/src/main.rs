@@ -64,6 +64,7 @@ struct Settings {
     /// Tell speakers apart and color their captions (builds with the `diarize` feature, speaker model in the
     /// models folder). Read when translation starts.
     diarize: bool,
+    theme: Option<tauri::Theme>,
 }
 
 impl Default for Settings {
@@ -85,6 +86,7 @@ impl Default for Settings {
             browser_source_port: 17777,
             auto_update: true,
             diarize: false,
+            theme: None,
         }
     }
 }
@@ -343,6 +345,9 @@ fn save_settings(app: AppHandle, st: State<App>, settings: Settings) -> Result<(
         let gs = app.global_shortcut();
         let _ = gs.unregister(old.hotkey.as_str());
         gs.register(settings.hotkey.as_str()).map_err(|e| e.to_string())?;
+    }
+    if old.theme != settings.theme {
+        app.set_theme(settings.theme);
     }
     save(&app, &settings)?;
     app.emit("settings", &settings).map_err(|e| e.to_string())?;
@@ -1127,13 +1132,14 @@ fn main() {
                 log::error!("{e}");
                 *app.state::<App>().startup_error.lock().unwrap() = Some(e);
             }
+            let theme = s.theme;
             *app.state::<App>().settings.lock().unwrap() = s;
             // The windows are created here and not by Tauri (`"create": false` in tauri.conf.json), which would do
             // it before this hook. On Windows, creating a webview runs the event loop, so the settings window
             // could load while the overlay was still being created, read the default settings that were in place
             // until the line above, and save them over settings.json (#64).
             for config in &app.config().app.windows {
-                tauri::WebviewWindowBuilder::from_config(app, config)?.build()?;
+                tauri::WebviewWindowBuilder::from_config(app, config)?.theme(theme).build()?;
             }
             restore_overlay_geometry(&h);
 

@@ -1,6 +1,13 @@
 import * as React from "react"
-import { ChevronDown, CircleAlert, CircleStop, Globe, History, Info, Languages, MonitorPlay, MousePointerClick, Play, SlidersHorizontal } from "lucide-react"
+import { ChevronDown, CircleAlert, CircleStop, Globe, History, Info, Languages, Monitor, MonitorPlay, Moon, MousePointerClick, Play, SlidersHorizontal, Sun } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { Kbd } from "@/components/ui/kbd"
 import { Switch } from "@/components/ui/switch"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -16,7 +23,7 @@ import { AboutPage } from "@/pages/about"
 import { UpdateBanner } from "@/components/update-banner"
 import { SetupNotice } from "@/components/setup-notice"
 import { invoke } from "@/lib/bridge"
-import type { OverlayConfig } from "@/lib/types"
+import type { OverlayConfig, Settings } from "@/lib/types"
 import appIcon from "@/assets/app-icon.png"
 
 const NAV: { page: Page; icon: React.ElementType; key: string }[] = [
@@ -25,6 +32,13 @@ const NAV: { page: Page; icon: React.ElementType; key: string }[] = [
   { page: "subtitles", icon: MonitorPlay, key: "nav_overlay" },
   { page: "history", icon: History, key: "nav_history" },
   { page: "about", icon: Info, key: "nav_about" },
+]
+
+// Radix radio values are strings, so each choice is keyed by its label key.
+const THEMES: { value: Settings["theme"]; key: string; icon: React.ElementType }[] = [
+  { value: null, key: "theme_system", icon: Monitor },
+  { value: "light", key: "theme_light", icon: Sun },
+  { value: "dark", key: "theme_dark", icon: Moon },
 ]
 
 const PAGES: Record<Page, React.ComponentType> = {
@@ -161,26 +175,29 @@ export function AppShell() {
                   {t("live")}
                 </span>
               ) : (
-                <span className="inline-flex min-w-0 items-center gap-1.5">
+                <span className="inline-flex shrink-0 items-center gap-1.5">
                   <Kbd>{prettyHotkey(snapshot.settings.hotkey)}</Kbd>
                 </span>
               )}
-              {/* The globe marks the switch even for someone who cannot read the current language. */}
-              <div className="relative min-w-0">
-                <Globe className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" aria-hidden />
-                <select
-                  aria-label={t("ui_lang")}
-                  value={snapshot.settings.ui_lang}
-                  onChange={(e) => void commit((d) => (d.ui_lang = e.target.value))}
-                  className="w-full min-w-0 cursor-pointer appearance-none truncate rounded-md border border-border/70 bg-card py-1 pr-6 pl-7 text-foreground/85 outline-none hover:bg-accent/50 focus-visible:ring-[3px] focus-visible:ring-ring/50"
-                >
-                  {UI_LANGS.map((l) => (
-                    <option key={l.value} value={l.value}>
-                      {l.label}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute top-1/2 right-1.5 size-3.5 -translate-y-1/2" aria-hidden />
+              <div className="flex min-w-0 items-stretch gap-1">
+                <ThemeMenu />
+                {/* The globe marks the switch even for someone who cannot read the current language. */}
+                <div className="relative min-w-0">
+                  <Globe className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2" aria-hidden />
+                  <select
+                    aria-label={t("ui_lang")}
+                    value={snapshot.settings.ui_lang}
+                    onChange={(e) => void commit((d) => (d.ui_lang = e.target.value))}
+                    className="w-full min-w-0 cursor-pointer appearance-none truncate rounded-md border border-border/70 bg-card py-1 pr-6 pl-7 text-foreground/85 outline-none hover:bg-accent/50 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+                  >
+                    {UI_LANGS.map((l) => (
+                      <option key={l.value} value={l.value}>
+                        {l.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="pointer-events-none absolute top-1/2 right-1.5 size-3.5 -translate-y-1/2" aria-hidden />
+                </div>
               </div>
             </div>
           </div>
@@ -197,5 +214,38 @@ export function AppShell() {
         </div>
       </main>
     </div>
+  )
+}
+
+function ThemeMenu() {
+  const { i18n, snapshot, commit } = useStore()
+  const { t } = i18n
+  const current = THEMES.find((th) => th.value === snapshot.settings.theme) ?? THEMES[0]
+  const Icon = current.icon
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        aria-label={`${t("theme")}: ${t(current.key)}`}
+        className="inline-flex shrink-0 cursor-pointer items-center rounded-md border border-border/70 bg-card px-1.5 text-foreground/85 outline-none hover:bg-accent/50 focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      >
+        <Icon className="size-3.5" aria-hidden />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="top" align="start">
+        <DropdownMenuRadioGroup
+          value={current.key}
+          onValueChange={(key) => {
+            const value = THEMES.find((th) => th.key === key)?.value ?? null
+            void commit((d) => (d.theme = value))
+          }}
+        >
+          {THEMES.map(({ key, icon: ItemIcon }) => (
+            <DropdownMenuRadioItem key={key} value={key}>
+              <ItemIcon className="text-muted-foreground" aria-hidden />
+              {t(key)}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }

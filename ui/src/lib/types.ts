@@ -83,6 +83,7 @@ export interface Settings {
   browser_source_port: number
   auto_update: boolean
   diarize: boolean
+  theme: "light" | "dark" | null
 }
 
 export interface Gpu {

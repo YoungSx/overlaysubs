@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip"
 import { invoke, listen } from "@/lib/bridge"
 import { translator, type I18n } from "@/lib/i18n"
 import { overlayConfig } from "@/lib/overlay"
+import { applyTheme } from "@/lib/theme"
 import type {
   Bench,
   DownloadProgress,
@@ -91,6 +92,7 @@ export function SettingsProvider({
   React.useLayoutEffect(() => {
     document.documentElement.lang = i18n.lang
   }, [i18n.lang])
+  React.useLayoutEffect(() => applyTheme(snapshot.settings.theme), [snapshot.settings.theme])
 
   // Refs keep the long-lived event handlers and the debounced save on the latest values without
   // re-subscribing on every settings change.

@@ -42,6 +42,7 @@ const settings = {
   browser_source_port: 17777,
   auto_update: true,
   diarize: true,
+  theme: null,
 }
 
 const state = {

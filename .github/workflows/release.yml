@@ -225,6 +225,17 @@ jobs:
             rm -rf "$dir"
           fi
 
+      # sherpa-onnx-sys's build script unpacks its prebuilt libraries into target/sherpa-onnx-prebuilt and
+      # copies the dylibs to target/release. Before saving, rust-cache deletes the files there but keeps the
+      # directories, and cargo still counts the build script as done, so the link failed with "library
+      # 'sherpa-onnx-c-api' not found". A rerun alone is not enough: it reuses the empty lib/ directory left in
+      # the cache ("No shared runtime libraries found"). Windows is unaffected: C:\t is cached as is.
+      - name: Rerun sherpa-onnx's build script after a cache restore
+        if: runner.os == 'macOS'
+        run: |
+          rm -rf target/sherpa-onnx-prebuilt
+          cargo clean --release -p sherpa-onnx-sys
+
       # Install the window's dependencies once; `beforeBuildCommand` then only runs Vite.
       # A clean `npm ci` also proves the lockfile is complete, which a local `npm install` can hide.
       # `npm ci` downloads from the registry host recorded in ui/package-lock.json, and a developer

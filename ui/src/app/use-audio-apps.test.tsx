@@ -38,6 +38,7 @@ const snapshot: Snapshot = {
     browser_source_port: 1421,
     auto_update: false,
     diarize: false,
+    theme: null,
   },
   terms_accepted: true,
   registry: { models: [] },
