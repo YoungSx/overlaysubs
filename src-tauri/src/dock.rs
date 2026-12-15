@@ -12,6 +12,12 @@
 //! desktop has already made room, and a topmost strip would cover fullscreen video. No public
 //! macOS API reserves desktop space, so the bar choices are offered on Windows only, and the
 //! geometry below is all this module does elsewhere.
+//!
+//! `Settings::dock` is kept to what this platform can hold: the file is read and every save is
+//! written through [`effective`], so the window, the settings page and the overlay page all read
+//! the same value and none of them has to know about the platform. A settings file carried over
+//! from a Windows install therefore floats here, and the settings page offers no bar control
+//! (`Snapshot::dock_available`).
 
 use serde::{Deserialize, Serialize};
 use std::sync::atomic::Ordering;
@@ -62,6 +68,20 @@ pub fn height(logical: f64) -> f64 {
 /// and a setting saved by a Windows install is treated as floating.
 pub const fn available() -> bool {
     cfg!(windows)
+}
+
+/// The bar the platform will actually hold. A spec saved where docking is offered floats where
+/// nothing reserves desktop space, so neither the window nor either page draws a strip that cannot
+/// exist; `can_dock` is the platform's answer ([`available`]).
+fn resolve(spec: Spec, can_dock: bool) -> Spec {
+    if can_dock { spec } else { Spec::default() }
+}
+
+/// [`resolve`] for this platform. Settings are normalized through it when the file is read and
+/// before every save, so what the window does and what the settings page and the overlay page
+/// draw cannot disagree.
+pub fn effective(spec: Spec) -> Spec {
+    resolve(spec, available())
 }
 
 /// A physical-pixel rectangle, as Win32 lays it out: left, top, right, bottom.
@@ -115,7 +135,7 @@ fn sync(app: &AppHandle) {
     let st = app.state::<App>();
     // A setting from a build that offered the bar, opened on one that cannot reserve space, has to
     // float: there is no strip to hold.
-    let spec = if available() { st.settings.lock().unwrap().dock } else { Spec::default() };
+    let spec = effective(st.settings.lock().unwrap().dock);
     let visible = st.overlay_visible.load(Ordering::SeqCst);
     let docked = spec.edge != Edge::None;
     let was_docked = st.docked.load(Ordering::SeqCst);
@@ -262,6 +282,14 @@ mod tests {
         // take a strip of the screen for nothing readable.
         assert_eq!(height(f64::NAN), HEIGHT_RANGE.0);
         assert_eq!(height(f64::INFINITY), HEIGHT_RANGE.0);
+    }
+
+    #[test]
+    fn a_bar_floats_where_the_desktop_cannot_be_reserved() {
+        let bar = Spec { edge: Edge::Top, height: 120.0 };
+        assert_eq!(resolve(bar, true), bar);
+        assert_eq!(resolve(bar, false), Spec::default());
+        assert_eq!(resolve(Spec::default(), false), Spec::default());
     }
 
     #[test]

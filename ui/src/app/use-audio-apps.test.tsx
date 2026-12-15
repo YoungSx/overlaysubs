@@ -52,6 +52,7 @@ const snapshot: Snapshot = {
   hardware: null,
   gpu_build: false,
   diarize_build: false,
+  dock_available: true,
 }
 
 describe("audio app picker", () => {

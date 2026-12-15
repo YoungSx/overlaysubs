@@ -81,6 +81,7 @@ const snapshot = () => ({
   },
   gpu_build: true,
   diarize_build: true,
+  dock_available: !navigator.userAgent.includes("Mac"),
 })
 
 const TERMS = `OverlaySubs Terms of Use

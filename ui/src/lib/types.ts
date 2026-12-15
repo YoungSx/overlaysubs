@@ -132,6 +132,8 @@ export interface Snapshot {
   hardware: HardwareCache | null
   gpu_build: boolean
   diarize_build: boolean
+  /** Whether this platform can pin the subtitles to a screen edge (`dock::available`). */
+  dock_available: boolean
 }
 
 export interface Entry {

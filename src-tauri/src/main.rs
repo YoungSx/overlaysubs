@@ -259,6 +259,8 @@ struct Snapshot {
     gpu_build: bool,
     /// Whether this build can tell speakers apart (its models are in `registry`, kinds speaker and segmentation).
     diarize_build: bool,
+    /// Whether this platform can pin the subtitles to a screen edge; the UI offers the bar only there.
+    dock_available: bool,
 }
 
 #[tauri::command]
@@ -279,6 +281,7 @@ fn snapshot(app: AppHandle, st: State<App>) -> Result<Snapshot, String> {
         hardware: hw::cached(&config_dir(&app)),
         gpu_build: GPU_BUILD,
         diarize_build: cfg!(feature = "diarize"),
+        dock_available: dock::available(),
         models_dir: dir,
     })
 }
@@ -350,6 +353,9 @@ fn install_update(app: AppHandle, st: State<App>) -> Result<(), String> {
 
 #[tauri::command]
 fn save_settings(app: AppHandle, st: State<App>, settings: Settings) -> Result<(), String> {
+    // The file is kept to the bar this platform can hold (see `dock::effective`), so a value the
+    // settings window could only have got from another platform's file is not carried on.
+    let settings = Settings { dock: dock::effective(settings.dock), ..settings };
     let old = std::mem::replace(&mut *st.settings.lock().unwrap(), settings.clone());
     if old.hotkey != settings.hotkey {
         let gs = app.global_shortcut();
@@ -941,8 +947,9 @@ fn save_overlay_geometry(w: &tauri::Window, moved: Option<tauri::PhysicalPositio
 #[tauri::command]
 fn reset_overlay_position(app: AppHandle, st: State<App>) -> Result<(), String> {
     let w = app.get_webview_window("overlay").ok_or("no overlay")?;
-    // A pinned bar has no position to reset; its edge and height are the settings.
-    if st.settings.lock().unwrap().dock.edge != dock::Edge::None {
+    // A pinned bar has no position to reset; its edge and height are the settings. Read through
+    // `effective` like the window itself, so a spec this platform cannot hold never blocks a reset.
+    if dock::effective(st.settings.lock().unwrap().dock).edge != dock::Edge::None {
         return Err("E_DOCKED|the subtitles are pinned to the screen edge".into());
     }
     let size = overlay_size(&w).ok_or("no overlay size")?;
@@ -1152,6 +1159,9 @@ fn main() {
             };
             // One-time: turn the removed GPU settings into the per-model choice before anything uses them.
             s.migrate();
+            // A bar needs the Windows shell to reserve its strip; a file written on Windows floats
+            // here, so neither window nor page is handed a spec this platform cannot honour.
+            s.dock = dock::effective(s.dock);
             if let Err(e) = h.global_shortcut().register(s.hotkey.as_str()) {
                 log::error!("hotkey {}: {e}", s.hotkey);
             }

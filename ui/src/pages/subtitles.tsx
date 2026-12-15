@@ -82,33 +82,29 @@ export function SubtitlesPage() {
         <OverlayPreview />
       </div>
 
-      <Section title={t("dock_section")}>
-        <SettingsCard>
-          <SettingRow
-            label={t("dock")}
-            description={snapshot.platform === "windows" ? t("dock_note") : t("dock_unsupported")}
-            align="start"
-          >
-            {snapshot.platform === "windows" ? (
+      {/* Only Windows reserves desktop space for a bar, so elsewhere the setting does not exist:
+          the overlay floats, and a control that could not move it would be a lie. */}
+      {snapshot.dock_available && (
+        <Section title={t("dock_section")}>
+          <SettingsCard>
+            <SettingRow label={t("dock")} description={t("dock_note")} align="start">
               <Segmented
                 ariaLabel={t("dock")}
                 value={dock.edge}
                 onChange={(v) => setEdge(v as DockSpec["edge"])}
                 options={DOCK_EDGE_CHOICES.map((e) => ({ value: e, label: t(`dock_${e}`) }))}
               />
-            ) : (
-              <span className="text-[13px] text-muted-foreground">{t("dock_none")}</span>
-            )}
-          </SettingRow>
-          {docked && (
-            <SettingRow label={t("dock_height")} description={t("dock_height_hint")}>
-              {/* A readout, not a setting: the bar is measured from the caption it holds, so it
-                  cannot be stretched into a second, worse floating window. */}
-              <span className="font-mono text-[12px] tabular-nums text-muted-foreground">{dock.height}px</span>
             </SettingRow>
-          )}
-        </SettingsCard>
-      </Section>
+            {docked && (
+              <SettingRow label={t("dock_height")} description={t("dock_height_hint")}>
+                {/* A readout, not a setting: the bar is measured from the caption it holds, so it
+                    cannot be stretched into a second, worse floating window. */}
+                <span className="font-mono text-[12px] tabular-nums text-muted-foreground">{dock.height}px</span>
+              </SettingRow>
+            )}
+          </SettingsCard>
+        </Section>
+      )}
 
       <Section title={t("appearance")}>
         <SettingsCard>
