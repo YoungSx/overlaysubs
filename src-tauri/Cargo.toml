@@ -45,8 +45,17 @@ screencapturekit = { version = "12.0.0", features = ["macos_13_0"] }
 # Per-app capture needs WASAPI process loopback, which cpal does not expose.
 [target.'cfg(windows)'.dependencies]
 wasapi = "0.28"
-# Friendly app names from the executables' version info.
-windows = { version = "0.101", features = ["Win32_Storage_FileSystem"] }
+# Friendly app names from the executables' version info, and the AppBar API that pins the
+# subtitles to a screen edge (`dock`). The version follows tauri's: `WebviewWindow::hwnd()` hands
+# out its `HWND`, and two `windows` versions in one binary would not be the same type.
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_FileSystem",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
 
 [features]
 vulkan = ["whisper-rs/vulkan", "llama-cpp-2/vulkan"]

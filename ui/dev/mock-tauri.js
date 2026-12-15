@@ -38,6 +38,7 @@ const settings = {
   hotkey: "CmdOrCtrl+Shift+T",
   ui_lang: "en",
   overlay: {},
+  dock: { edge: "none", height: 120 },
   browser_source: false,
   browser_source_port: 17777,
   auto_update: true,

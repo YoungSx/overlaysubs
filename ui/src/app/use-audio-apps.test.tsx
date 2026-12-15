@@ -39,6 +39,7 @@ const snapshot: Snapshot = {
     auto_update: false,
     diarize: false,
     theme: null,
+    dock: { edge: "none", height: 120 },
   },
   terms_accepted: true,
   registry: { models: [] },

@@ -84,6 +84,14 @@ export interface Settings {
   auto_update: boolean
   diarize: boolean
   theme: "light" | "dark" | null
+  dock: DockSpec
+}
+
+/** Pinning the subtitles to a screen edge; mirrors `dock::Spec` in `src-tauri/src/dock.rs`. */
+export interface DockSpec {
+  edge: "none" | "top" | "bottom"
+  /** The bar's height in logical pixels, derived from the caption text (`dockHeight`). */
+  height: number
 }
 
 export interface Gpu {
