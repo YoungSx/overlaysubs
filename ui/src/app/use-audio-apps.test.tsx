@@ -39,6 +39,7 @@ const snapshot: Snapshot = {
     auto_update: false,
     diarize: false,
     theme: null,
+    dock: { edge: "none", height: 120 },
   },
   terms_accepted: true,
   registry: { models: [] },
@@ -51,6 +52,7 @@ const snapshot: Snapshot = {
   hardware: null,
   gpu_build: false,
   diarize_build: false,
+  dock_available: true,
 }
 
 describe("audio app picker", () => {

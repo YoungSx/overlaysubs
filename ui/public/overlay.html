@@ -34,6 +34,15 @@
   body.source { background: transparent; }
   body.source #grip { display: none; }
   body.source #lines { overflow-y: hidden; }
+  /* Pinned to a screen edge: the desktop reserved this strip, so it is a bar, not a window. No
+     grip, no scrolling, square corners — and the tint is a hairline against the desktop rather
+     than a floating panel's. The captions sit against the screen edge they are pinned to. */
+  body.dock { border-radius: 0; cursor: default; }
+  body.dock #grip, body.dock #grip:hover, body.dock.preview #grip { display: none; }
+  body.dock #lines { overflow-y: hidden; padding: 8px 12px; }
+  /* The plates hug their text and sit centred on the strip, like a caption band rather than a
+     full-width row. */
+  body.dock .cap { align-self: center; text-align: center; }
 </style>
 </head>
 <body>

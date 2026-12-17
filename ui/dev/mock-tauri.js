@@ -38,6 +38,7 @@ const settings = {
   hotkey: "CmdOrCtrl+Shift+T",
   ui_lang: "en",
   overlay: {},
+  dock: { edge: "none", height: 120 },
   browser_source: false,
   browser_source_port: 17777,
   auto_update: true,
@@ -80,6 +81,7 @@ const snapshot = () => ({
   },
   gpu_build: true,
   diarize_build: true,
+  dock_available: !navigator.userAgent.includes("Mac"),
 })
 
 const TERMS = `OverlaySubs Terms of Use

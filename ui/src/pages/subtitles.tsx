@@ -4,20 +4,29 @@ import { Button } from "@/components/ui/button"
 import { Disclosure, PageHeader, Section } from "@/components/page-header"
 import { SettingRow, SettingsCard } from "@/components/settings-field"
 import { ColorField, CopyValue, InlineSelect, Segmented, SliderField, Toggle } from "@/components/controls"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import { useStore } from "@/app/store"
 import { invoke } from "@/lib/bridge"
-import { OVERLAY_DEFAULTS, OVERLAY_LIMITS, OVERLAY_WEIGHTS, rgba } from "@/lib/overlay"
-import type { OverlayConfig } from "@/lib/types"
+import { DOCK_EDGE_CHOICES, DOCK_VISIBLE_LINES, OVERLAY_DEFAULTS, OVERLAY_LIMITS, OVERLAY_WEIGHTS, rgba } from "@/lib/overlay"
+import type { DockSpec, OverlayConfig } from "@/lib/types"
 
 export function SubtitlesPage() {
   const { i18n, snapshot, commit, commitLive, run, toast, sourceUrl } = useStore()
   const { t } = i18n
   const cfg = snapshot.settings.overlay as OverlayConfig
+  const dock = snapshot.settings.dock
+  const docked = dock.edge !== "none"
 
+  // The store re-measures a pinned bar after every change, so an appearance drag keeps the strip
+  // the height its text needs.
   const live = (key: keyof OverlayConfig) => (value: number | string | boolean) =>
     commitLive((d) => {
       ;(d.overlay as Record<string, unknown>)[key] = value
     })
+
+  // The store re-measures the bar's height for the new edge; the height it holds while floating
+  // is unused, and is replaced as soon as the bar is pinned again.
+  const setEdge = (edge: DockSpec["edge"]) => void commit((d) => (d.dock = { ...d.dock, edge }))
 
   return (
     <>
@@ -26,19 +35,28 @@ export function SubtitlesPage() {
         description={t("preview_hint")}
         actions={
           <>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() =>
-                void run("overlay-reset", async () => {
-                  await invoke("reset_overlay_position")
-                  toast(t("position_reset"))
-                })
-              }
-            >
-              <Crosshair className="size-3.5" />
-              {t("reset_position")}
-            </Button>
+            <Tooltip>
+              {/* A bar has no spot of its own to reset: disabled, with the reason on hover. */}
+              <TooltipTrigger asChild>
+                <span className="inline-flex">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={docked}
+                    onClick={() =>
+                      void run("overlay-reset", async () => {
+                        await invoke("reset_overlay_position")
+                        toast(t("position_reset"))
+                      })
+                    }
+                  >
+                    <Crosshair className="size-3.5" />
+                    {t("reset_position")}
+                  </Button>
+                </span>
+              </TooltipTrigger>
+              {docked && <TooltipContent>{t("dock_release_first")}</TooltipContent>}
+            </Tooltip>
             <Button
               size="sm"
               variant="ghost"
@@ -63,6 +81,30 @@ export function SubtitlesPage() {
       <div className="mb-8">
         <OverlayPreview />
       </div>
+
+      {/* Only Windows reserves desktop space for a bar, so elsewhere the setting does not exist:
+          the overlay floats, and a control that could not move it would be a lie. */}
+      {snapshot.dock_available && (
+        <Section title={t("dock_section")}>
+          <SettingsCard>
+            <SettingRow label={t("dock")} description={t("dock_note")} align="start">
+              <Segmented
+                ariaLabel={t("dock")}
+                value={dock.edge}
+                onChange={(v) => setEdge(v as DockSpec["edge"])}
+                options={DOCK_EDGE_CHOICES.map((e) => ({ value: e, label: t(`dock_${e}`) }))}
+              />
+            </SettingRow>
+            {docked && (
+              <SettingRow label={t("dock_height")} description={t("dock_height_hint")}>
+                {/* A readout, not a setting: the bar is measured from the caption it holds, so it
+                    cannot be stretched into a second, worse floating window. */}
+                <span className="font-mono text-[12px] tabular-nums text-muted-foreground">{dock.height}px</span>
+              </SettingRow>
+            )}
+          </SettingsCard>
+        </Section>
+      )}
 
       <Section title={t("appearance")}>
         <SettingsCard>
@@ -331,18 +373,30 @@ function PortField() {
 /**
  * A live sample of the caption stack, drawn with the same values the overlay uses. It is a
  * preview, not the overlay window: it never covers the screen and it works before translation
- * has ever run.
+ * has ever run. Pinned to an edge, it shows the strip the way the bar will: two captions against
+ * the screen edge, on a checkerboard that stands in for the desktop.
  */
 function OverlayPreview() {
   const { i18n, snapshot } = useStore()
   const { t } = i18n
   const cfg = snapshot.settings.overlay as OverlayConfig
+  const dock = snapshot.settings.dock
+  const docked = dock.edge !== "none"
   const lines = [
     { src: t("preview_src_1"), tr: t("preview_tr_1") },
     { src: t("preview_src_2"), tr: t("preview_tr_2") },
-  ]
-  const align = cfg.align === "left" ? "items-start text-left" : cfg.align === "right" ? "items-end text-right" : "items-center text-center"
-  const justify = cfg.vAlign === "top" ? "justify-start" : cfg.vAlign === "center" ? "justify-center" : "justify-end"
+  ].slice(docked ? -DOCK_VISIBLE_LINES : -cfg.lines)
+  const plateAlign = cfg.align === "left" ? "items-start text-left" : cfg.align === "right" ? "items-end text-right" : "items-center text-center"
+  // A bar stacks away from the edge it is pinned to; the floating overlay follows its own setting.
+  const justify = docked
+    ? dock.edge === "top"
+      ? "justify-start"
+      : "justify-end"
+    : cfg.vAlign === "top"
+      ? "justify-start"
+      : cfg.vAlign === "center"
+        ? "justify-center"
+        : "justify-end"
 
   return (
     <div className="overflow-hidden rounded-xl border border-border/80">
@@ -351,11 +405,11 @@ function OverlayPreview() {
           {t("preview_title")}
         </span>
         <span className="font-mono text-[12px] tabular-nums text-muted-foreground/70">
-          {cfg.lines} × {cfg.fontSize}px
+          {`${docked ? DOCK_VISIBLE_LINES : cfg.lines} × ${cfg.fontSize}px`}
         </span>
       </div>
       <div
-        className="relative flex min-h-[11rem] flex-col p-3"
+        className={`relative flex flex-col ${docked ? "" : "p-3"}`}
         style={{
           backgroundColor: rgba(cfg.bgColor, cfg.bgOpacity),
           // A checkerboard stands in for whatever is behind the overlay on screen.
@@ -363,13 +417,16 @@ function OverlayPreview() {
             "linear-gradient(45deg, rgb(0 0 0 / 0.045) 25%, transparent 25%, transparent 75%, rgb(0 0 0 / 0.045) 75%), linear-gradient(45deg, rgb(0 0 0 / 0.045) 25%, transparent 25%, transparent 75%, rgb(0 0 0 / 0.045) 75%)",
           backgroundSize: "16px 16px",
           backgroundPosition: "0 0, 8px 8px",
+          // The bar is exactly as tall as the window Rust pins, with the padding the overlay page
+          // gives it there, so the strip reads at its real size.
+          ...(docked ? { height: `${dock.height}px`, padding: "8px 12px" } : { minHeight: "11rem" }),
         }}
       >
         <div className={`flex flex-1 flex-col gap-1.5 ${justify}`}>
-          {lines.slice(-cfg.lines).map((l, i) => (
+          {lines.map((l, i) => (
             <div
               key={i}
-              className={`flex flex-col ${align}`}
+              className={`flex flex-col ${plateAlign}`}
               style={{
                 backgroundColor: rgba(cfg.capBgColor, cfg.capOpacity),
                 borderRadius: 8,
@@ -378,6 +435,8 @@ function OverlayPreview() {
                 // Both lines take the font and shadow from the caption, as on the overlay.
                 fontFamily: cfg.font,
                 textShadow: "0 1px 3px #000",
+                // The bar centres its plates on the strip, as the caption band does.
+                ...(docked ? { alignSelf: "center", alignItems: "center", textAlign: "center" } : null),
               }}
             >
               {cfg.showSource && (

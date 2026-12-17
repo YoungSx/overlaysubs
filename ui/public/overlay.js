@@ -1,7 +1,7 @@
 // The same page is the desktop overlay (inside Tauri) and a streaming app's browser source, where the app's
 // local server sends the same events over SSE and there is no window to drag, scroll or click through.
 import { I18N, detectUiLang, translationLang } from "../shared/i18n.js";
-import { SPEAKER_COLORS, overlayConfig } from "../shared/overlay-config.js";
+import { DOCK_LINES, SPEAKER_COLORS, overlayConfig } from "../shared/overlay-config.js";
 
 const tauri = window.__TAURI__;
 const sse = tauri ? null : new EventSource("/events");
@@ -20,6 +20,9 @@ let uiLang = "en";
 let session = null; // the target languages, to tag each translation with its language
 // Set while the appearance settings are open, so changes can be checked with translation stopped.
 let preview = false;
+// Pinned to a screen edge: the desktop reserves a strip for this window, so it is a bar, not a
+// window to drag, resize or scroll. It shows the newest captions and nothing else.
+let docked = false;
 const caps = new Map(); // id -> caption
 const esc = (s) => String(s ?? "").replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" })[c]);
 /** False for text made only of punctuation and spaces, such as "…" or "". */
@@ -64,7 +67,6 @@ function apply(settings) {
   uiLang = settings.ui_lang || detectUiLang(navigator.languages);
   session = settings.session ?? null;
   document.documentElement.lang = uiLang || "en";
-  showGrip();
   const r = document.documentElement.style;
   r.setProperty("--size", `${cfg.fontSize}px`);
   r.setProperty("--font", cfg.font);
@@ -72,17 +74,34 @@ function apply(settings) {
   r.setProperty("--line-height", String(cfg.lineHeight));
   r.setProperty("--align", cfg.align);
   r.setProperty("--cap-align", ALIGN[cfg.align] || "center");
-  r.setProperty("--valign", VALIGN[cfg.vAlign] || "flex-end");
   r.setProperty("--fg", cfg.color);
   r.setProperty("--src-size", `${cfg.srcSize}px`);
   r.setProperty("--src-color", cfg.srcColor);
   r.setProperty("--cap-bg", rgba(cfg.capBgColor, cfg.capOpacity));
   r.setProperty("--overlay-bg", rgba(cfg.bgColor, cfg.bgOpacity));
+  // A pinned bar stacks away from the edge it is on, whatever the floating overlay's setting; it
+  // has no grip to clear either.
+  const edge = settings.dock?.edge ?? "none";
+  const pinned = edge !== "none";
   // Top-aligned captions would sit under the drag grip, so they start below it (see overlay.html).
-  document.body.classList.toggle("top", cfg.vAlign === "top");
+  document.body.classList.toggle("top", !pinned && cfg.vAlign === "top");
+  r.setProperty("--valign", edge === "top" ? "flex-start" : edge === "bottom" ? "flex-end" : VALIGN[cfg.vAlign] || "flex-end");
+  setDocked(edge);
+  showGrip();
   invoke("set_click_through", { on: !!cfg.clickThrough }).catch(() => {});
   draw();
   restoreAnchor(anchor);
+}
+
+/** A bar is not scrolled back through: it keeps the newest captions, at the pinned edge. */
+function setDocked(edge) {
+  docked = edge !== "none";
+  document.body.classList.toggle("dock", docked);
+  if (docked) {
+    follow = true;
+    frozen = null;
+    wheelTarget = null;
+  }
 }
 
 /** ` lang="…"` for a language code; anything else is dropped rather than written into the markup. */
@@ -97,10 +116,10 @@ const captionHtml = (c) => {
 };
 
 /** Two sample captions so the "lines" setting is previewed too (real captions take priority). */
-function previewHtml() {
+function previewHtml(lines = cfg.lines) {
   return [1, 2]
     .map((n) => ({ stage: "final", lang: t("preview_src_lang"), trLang: uiLang, source: t(`preview_src_${n}`), translation: t(`preview_tr_${n}`) }))
-    .slice(-cfg.lines)
+    .slice(-lines)
     .map(captionHtml)
     .join("");
 }
@@ -127,10 +146,13 @@ function draw() {
   }
 
   const entries = readable();
+  // A pinned bar is a strip, sized for exactly DOCK_LINES: it holds that many newest captions
+  // whatever the line count for the floating overlay.
+  const lines = docked ? DOCK_LINES : cfg.lines;
   const shown = frozen
     ? frozen.map((id) => caps.get(id)).filter((c) => c && hasWords(c.translation))
-    : entries.slice(-cfg.lines);
-  const html = shown.length ? shown.map((c) => captionHtml(c)).join("") : preview ? previewHtml() : "";
+    : entries.slice(-lines);
+  const html = shown.length ? shown.map((c) => captionHtml(c)).join("") : preview ? previewHtml(lines) : "";
   if (html !== lastHtml) {
     // Replacing the HTML resets the scroll position, so keep the reader where they were.
     const anchor = follow ? null : visibleAnchor();
@@ -188,6 +210,12 @@ function captionLineHeight() {
 
 /** Keeps the live view in step with where the view is: frozen while scrolled up, live at the bottom. */
 function syncFollow() {
+  // The bar never freezes: there is nothing beyond the newest captions to scroll back to.
+  if (docked) {
+    follow = true;
+    frozen = null;
+    return;
+  }
   if (linesEl.scrollHeight - linesEl.scrollTop - linesEl.clientHeight > 0.5) {
     if (follow) {
       follow = false;
@@ -206,6 +234,8 @@ function syncFollow() {
 window.addEventListener(
   "wheel",
   (e) => {
+    // A bar holds the newest captions alone; there is no history above it to scroll back to.
+    if (docked) return;
     const max = linesEl.scrollHeight - linesEl.clientHeight;
     if (max <= 0) return;
     e.preventDefault();
@@ -270,7 +300,8 @@ listen("overlay-preview", (e) => {
 /** The hint is the grip's own text: a child element would not be part of the drag region. */
 function showGrip() {
   document.body.classList.toggle("preview", preview);
-  document.getElementById("grip").textContent = preview ? `⠿ ${t("drag_hint")}` : "";
+  // A bar has no grip: the desktop holds it to the edge, and there is nowhere to drag it.
+  document.getElementById("grip").textContent = preview && !docked ? `⠿ ${t("drag_hint")}` : "";
 }
 setInterval(draw, 500);
 // A browser source gets the settings as the first event of its stream instead.

@@ -50,6 +50,32 @@ const OVERLAY_ALIGNS = ["left", "center", "right"];
 const OVERLAY_VALIGNS = ["top", "center", "bottom"];
 const OVERLAY_COLORS = ["bgColor", "capBgColor", "color", "srcColor"];
 
+/** Where the subtitles are: floating (the overlay window) or pinned to a screen edge, where the
+ *  desktop keeps a strip free for it (Windows). Same names as `Edge` in `src-tauri/src/dock.rs`. */
+export const DOCK_EDGES = ["none", "top", "bottom"];
+
+/** Captions a pinned bar shows. A bar is a strip, not a window: it keeps the newest lines only. */
+export const DOCK_LINES = 2;
+
+/** The bar's logical height range, the same bounds Rust clamps to (`dock::HEIGHT_RANGE`). */
+export const DOCK_HEIGHT_LIMITS = [72, 320];
+
+/**
+ * The bar's height in logical pixels, from the caption text it has to hold: two lines of the
+ * translation (plus the original, when that is shown), with the padding the overlay page uses.
+ * Rust places the window with this height, and the settings window previews it, so the strip is
+ * as tall as the text and no taller — it is not a window the user can stretch.
+ */
+export function dockHeight(cfg) {
+  const c = overlayConfig(cfg);
+  const line = c.fontSize * c.lineHeight;
+  const src = c.showSource ? c.srcSize * c.lineHeight : 0;
+  // #lines pads 8px top and bottom, .cap 4px each, and the captions sit 6px apart.
+  const height = Math.round(DOCK_LINES * (line + src + 8) + 6 * (DOCK_LINES - 1) + 16);
+  // The very largest text would ask for more than the bar may take; the same bounds as Rust.
+  return Math.min(DOCK_HEIGHT_LIMITS[1], Math.max(DOCK_HEIGHT_LIMITS[0], height));
+}
+
 /** A stored number, a numeric string, or NaN. `Number(null)` and `Number("")` would wrongly be 0. */
 const numeric = (v) => (typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN);
 const clamp = (v, [min, max], fallback) => (Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback);

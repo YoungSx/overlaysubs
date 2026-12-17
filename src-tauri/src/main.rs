@@ -2,6 +2,7 @@
 mod capture;
 #[cfg(test)]
 mod compare;
+mod dock;
 mod download;
 mod engine;
 mod hw;
@@ -65,6 +66,8 @@ struct Settings {
     /// models folder). Read when translation starts.
     diarize: bool,
     theme: Option<tauri::Theme>,
+    /// Pinned to the top or bottom of the screen (reserving desktop space, Windows) instead of floating.
+    dock: dock::Spec,
 }
 
 impl Default for Settings {
@@ -87,6 +90,7 @@ impl Default for Settings {
             auto_update: true,
             diarize: false,
             theme: None,
+            dock: dock::Spec::default(),
         }
     }
 }
@@ -153,6 +157,12 @@ struct App {
     preview_prev_visible: AtomicBool,
     /// A stopped session is waiting out its grace period before hiding the overlay.
     overlay_hide_pending: AtomicBool,
+    /// The overlay window is a pinned bar right now, so the desktop holds a strip for it. Its
+    /// position and size then belong to `dock`, and a move it reports is the bar settling.
+    docked: AtomicBool,
+    /// Where the overlay floated, and how large it was, when it was pinned to an edge; put back
+    /// when the bar is released.
+    floating: Mutex<Option<dock::Floating>>,
     /// Where tauri.conf.json put the overlay at launch (desktop units), before a saved position was applied.
     overlay_default_position: Mutex<Option<(f64, f64)>>,
     /// Set once the saved position and size were applied at launch. The window reports moves and resizes while it
@@ -249,6 +259,8 @@ struct Snapshot {
     gpu_build: bool,
     /// Whether this build can tell speakers apart (its models are in `registry`, kinds speaker and segmentation).
     diarize_build: bool,
+    /// Whether this platform can pin the subtitles to a screen edge; the UI offers the bar only there.
+    dock_available: bool,
 }
 
 #[tauri::command]
@@ -269,6 +281,7 @@ fn snapshot(app: AppHandle, st: State<App>) -> Result<Snapshot, String> {
         hardware: hw::cached(&config_dir(&app)),
         gpu_build: GPU_BUILD,
         diarize_build: cfg!(feature = "diarize"),
+        dock_available: dock::available(),
         models_dir: dir,
     })
 }
@@ -340,6 +353,9 @@ fn install_update(app: AppHandle, st: State<App>) -> Result<(), String> {
 
 #[tauri::command]
 fn save_settings(app: AppHandle, st: State<App>, settings: Settings) -> Result<(), String> {
+    // The file is kept to the bar this platform can hold (see `dock::effective`), so a value the
+    // settings window could only have got from another platform's file is not carried on.
+    let settings = Settings { dock: dock::effective(settings.dock), ..settings };
     let old = std::mem::replace(&mut *st.settings.lock().unwrap(), settings.clone());
     if old.hotkey != settings.hotkey {
         let gs = app.global_shortcut();
@@ -348,6 +364,9 @@ fn save_settings(app: AppHandle, st: State<App>, settings: Settings) -> Result<(
     }
     if old.theme != settings.theme {
         app.set_theme(settings.theme);
+    }
+    if old.dock != settings.dock {
+        dock::refresh(&app);
     }
     save(&app, &settings)?;
     app.emit("settings", &settings).map_err(|e| e.to_string())?;
@@ -770,6 +789,8 @@ fn apply_overlay_visible(app: &AppHandle, show: bool) {
         // rather than on the next show (which could discard a caption emitted in between).
         let _ = app.emit_to("overlay", "overlay-hidden", ());
     }
+    // A pinned bar holds a strip of the desktop only while it is on screen.
+    dock::refresh(app);
     let _ = app.emit("overlay-visible", show);
 }
 
@@ -854,7 +875,7 @@ const OVERLAY_MIN_SIZE: (f64, f64) = (120.0, 40.0);
 /// so a physical value is divided by the scale of the display it is on. Windows (and X11) lay it out in physical
 /// pixels across displays with different scales, and there tao converts a logical position with the scale of the
 /// display the window is on now, so a logical position would land on the wrong display.
-const DESKTOP_IN_POINTS: bool = cfg!(target_os = "macos");
+pub(crate) const DESKTOP_IN_POINTS: bool = cfg!(target_os = "macos");
 
 #[derive(Serialize, Deserialize)]
 #[serde(untagged)]
@@ -885,11 +906,11 @@ struct Display {
 }
 
 /// Physical pixels to desktop units, for a value on a display (or window) with `scale`.
-fn to_desktop(v: f64, scale: f64, in_points: bool) -> f64 {
+pub(crate) fn to_desktop(v: f64, scale: f64, in_points: bool) -> f64 {
     if in_points { v / scale } else { v }
 }
 
-fn desktop_position((x, y): (f64, f64)) -> tauri::Position {
+pub(crate) fn desktop_position((x, y): (f64, f64)) -> tauri::Position {
     if DESKTOP_IN_POINTS {
         tauri::LogicalPosition::new(x, y).into()
     } else {
@@ -900,6 +921,11 @@ fn desktop_position((x, y): (f64, f64)) -> tauri::Position {
 /// Saves where the overlay is and how large it is, after a move (`moved` is the new position) or a resize.
 fn save_overlay_geometry(w: &tauri::Window, moved: Option<tauri::PhysicalPosition<i32>>) {
     if !w.state::<App>().overlay_geometry_restored.load(Ordering::SeqCst) {
+        return;
+    }
+    // A pinned bar's place and size are the dock's: the shell put it there, and saving that would
+    // throw away the spot it floats at once unpinned.
+    if w.state::<App>().docked.load(Ordering::SeqCst) {
         return;
     }
     let Ok(scale) = w.scale_factor() else { return };
@@ -921,6 +947,11 @@ fn save_overlay_geometry(w: &tauri::Window, moved: Option<tauri::PhysicalPositio
 #[tauri::command]
 fn reset_overlay_position(app: AppHandle, st: State<App>) -> Result<(), String> {
     let w = app.get_webview_window("overlay").ok_or("no overlay")?;
+    // A pinned bar has no position to reset; its edge and height are the settings. Read through
+    // `effective` like the window itself, so a spec this platform cannot hold never blocks a reset.
+    if dock::effective(st.settings.lock().unwrap().dock).edge != dock::Edge::None {
+        return Err("E_DOCKED|the subtitles are pinned to the screen edge".into());
+    }
     let size = overlay_size(&w).ok_or("no overlay size")?;
     let launch = *st.overlay_default_position.lock().unwrap();
     let p = launch
@@ -945,11 +976,15 @@ fn restore_overlay_geometry(app: &AppHandle) {
 /// Applies the saved size, then the saved position moved so the whole overlay is on a display. Left at the launch
 /// position when the saved spot overlaps no display (an external display was unplugged, say), since the overlay would
 /// then sit out of sight.
-fn restore_saved_overlay_geometry(app: &AppHandle) {
+pub(crate) fn restore_saved_overlay_geometry(app: &AppHandle) {
     let Some(w) = app.get_webview_window("overlay") else { return };
-    if let (Ok(p), Ok(scale)) = (w.outer_position(), w.scale_factor()) {
-        let at = |v: i32| to_desktop(v as f64, scale, DESKTOP_IN_POINTS);
-        *app.state::<App>().overlay_default_position.lock().unwrap() = Some((at(p.x), at(p.y)));
+    // Where it launches from is what "reset position" returns to. A pinned bar sits on the strip,
+    // which is not a spot to come back to.
+    if !app.state::<App>().docked.load(Ordering::SeqCst) {
+        if let (Ok(p), Ok(scale)) = (w.outer_position(), w.scale_factor()) {
+            let at = |v: i32| to_desktop(v as f64, scale, DESKTOP_IN_POINTS);
+            *app.state::<App>().overlay_default_position.lock().unwrap() = Some((at(p.x), at(p.y)));
+        }
     }
     let Ok(j) = std::fs::read_to_string(config_dir(app).join(OVERLAY_POSITION)) else { return };
     let (saved, size) = match serde_json::from_str::<SavedPosition>(&j) {
@@ -990,7 +1025,7 @@ fn legacy_to_desktop(w: &tauri::WebviewWindow, x: i32, y: i32) -> (f64, f64) {
 }
 
 /// The logical size, which stays the same on every display (the physical size changes with the display's scale).
-fn overlay_size(w: &tauri::WebviewWindow) -> Option<(f64, f64)> {
+pub(crate) fn overlay_size(w: &tauri::WebviewWindow) -> Option<(f64, f64)> {
     let s = w.outer_size().ok()?.to_logical::<f64>(w.scale_factor().ok()?);
     Some((s.width, s.height))
 }
@@ -1124,6 +1159,9 @@ fn main() {
             };
             // One-time: turn the removed GPU settings into the per-model choice before anything uses them.
             s.migrate();
+            // A bar needs the Windows shell to reserve its strip; a file written on Windows floats
+            // here, so neither window nor page is handed a spec this platform cannot honour.
+            s.dock = dock::effective(s.dock);
             if let Err(e) = h.global_shortcut().register(s.hotkey.as_str()) {
                 log::error!("hotkey {}: {e}", s.hotkey);
             }
@@ -1142,6 +1180,8 @@ fn main() {
                 tauri::WebviewWindowBuilder::from_config(app, config)?.theme(theme).build()?;
             }
             restore_overlay_geometry(&h);
+            dock::init(&h);
+            dock::refresh(&h);
 
             let toggle_i = MenuItem::with_id(app, "toggle", "Start / Stop", true, None::<&str>)?;
             let overlay_i = CheckMenuItem::with_id(app, "overlay", "Show subtitles", true, false, None::<&str>)?;
@@ -1181,6 +1221,9 @@ fn main() {
             // (ggml_metal_rsets_free) while a loaded model still holds GPU buffers, so every quit crashed.
             tauri::RunEvent::Exit => {
                 app.state::<App>().engines.lock().unwrap().take();
+                // A registered bar keeps its strip of the desktop reserved; give it back so the
+                // desktop has no gap after the app is gone.
+                dock::shutdown();
             }
             // A click on the Dock icon. The overlay is on every Space and counts as a visible window, so macOS
             // neither switches to the Space of the settings window nor restores it from the Dock by itself.

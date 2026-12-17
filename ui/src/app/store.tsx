@@ -3,7 +3,7 @@ import { useAudioApps } from "@/app/use-audio-apps"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { invoke, listen } from "@/lib/bridge"
 import { translator, type I18n } from "@/lib/i18n"
-import { overlayConfig } from "@/lib/overlay"
+import { dockHeight, overlayConfig } from "@/lib/overlay"
 import { applyTheme } from "@/lib/theme"
 import type {
   Bench,
@@ -66,6 +66,20 @@ export function useStore(): StoreValue {
 }
 
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
+
+/**
+ * The settings as they are about to be saved: the appearance clamped, and a pinned bar's height
+ * re-measured from it. Any appearance change — font size, line height, the original text, its
+ * size — changes how tall the strip has to be, so the measurement lives here rather than in each
+ * control that can change one of them.
+ */
+function settleSettings(d: Settings): Settings {
+  d.overlay = overlayConfig(d.overlay)
+  if (d.dock?.edge && d.dock.edge !== "none") {
+    d.dock = { edge: d.dock.edge, height: dockHeight(d.overlay) }
+  }
+  return d
+}
 
 export function SettingsProvider({
   snapshot: initial,
@@ -158,7 +172,7 @@ export function SettingsProvider({
     (mutate) => {
       const next = clone(settingsRef.current)
       mutate(next)
-      next.overlay = overlayConfig(next.overlay)
+      settleSettings(next)
       applyLocal(next)
       if (liveTimer.current != null) return
       const wait = Math.max(0, 80 - (Date.now() - liveSavedAt.current))
@@ -180,7 +194,7 @@ export function SettingsProvider({
       const previous = settingsRef.current
       const next = clone(previous)
       mutate(next)
-      next.overlay = overlayConfig(next.overlay)
+      settleSettings(next)
       applyLocal(next)
       try {
         await invoke("save_settings", { settings: next })
@@ -198,7 +212,7 @@ export function SettingsProvider({
   const refresh = React.useCallback(async () => {
     await settle()
     const s = await invoke("snapshot")
-    s.settings.overlay = overlayConfig(s.settings.overlay)
+    settleSettings(s.settings)
     settingsRef.current = s.settings
     setSnapshot(s)
     // A finished download reads as "downloaded" from now on; its leftover 100% would otherwise
