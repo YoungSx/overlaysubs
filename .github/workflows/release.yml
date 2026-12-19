@@ -203,7 +203,10 @@ jobs:
           # so a restored target dir would keep the old objects. "native-off" is the
           # GGML_NATIVE=OFF build below; "no-openssl" is CMAKE_DISABLE_FIND_PACKAGE_OpenSSL=ON
           # (without the bump, cached llama dylibs still link Homebrew's openssl@4).
-          key: ${{ matrix.features }}-native-off-no-openssl
+          # Bump it too when the llama.cpp pin moves ("llama-0.9.0"). A restored target dir keeps the old
+          # build's out directory, which the DLL/dylib staging below globs together with the new one, and
+          # dangling links to the old dylibs, on which llama-cpp-sys-2's build script panics ("File exists").
+          key: ${{ matrix.features }}-native-off-no-openssl-llama-0.9.0
           # PR runs only restore the cache. A PR's caches are scoped to its merge ref, but they
           # still consume the repository's cache quota, and evicting the entry the next release
           # build restores would turn every release into a from-scratch C/C++ rebuild.

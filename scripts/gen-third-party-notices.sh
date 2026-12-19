@@ -172,7 +172,7 @@ llama_cpp_version_crate=$(jq -r --arg n llama-cpp-2 '
 llama_rs_rev=$(jq -r --arg n llama-cpp-sys-2 '
   [.packages[] | select(.name == $n)] | sort_by(.version) | .[-1].source // ""' "$tmp/meta.json" \
   | sed -n 's/.*#\([0-9a-f]\{40\}\)$/\1/p')
-llama_rs_rev=${llama_rs_rev:-0364f5da1c6a6ee37f507031f116ce4a09b28594}
+llama_rs_rev=${llama_rs_rev:-d94c59486926bfbaa2e7ebfcf142fcfc3be24ede}
 
 whisper_cpp_dir="$(dirname "$whisper_sys_manifest")/whisper.cpp"
 whisper_cpp_version=$(sed -n 's/^project("whisper\.cpp" VERSION \([0-9][0-9.]*\)).*/\1/p' \
@@ -189,9 +189,9 @@ if [ -f "$llama_cpp_dir/CMakeLists.txt" ]; then
     llama_cpp_version="$llama_major.$llama_minor.$llama_patch"
   fi
 fi
-llama_cpp_version=${llama_cpp_version:-0.8.0}
+llama_cpp_version=${llama_cpp_version:-0.9.0}
 llama_cpp_commit=$(git -C "$llama_cpp_dir" rev-parse HEAD 2>/dev/null || true)
-llama_cpp_commit=${llama_cpp_commit:-8642541b255bfb5dc39cd351a178be09013a55d6}
+llama_cpp_commit=${llama_cpp_commit:-cd959bae99ff4bed22bef2604f45241c09bbb8c8}
 
 whisper_license_src="$whisper_cpp_dir/LICENSE"
 llama_license_src="$llama_cpp_dir/LICENSE"

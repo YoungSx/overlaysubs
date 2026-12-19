@@ -107,10 +107,10 @@ SOFTWARE.
 
 ### 1.2 llama.cpp / ggml — MIT
 
-Version: llama.cpp 0.8.0, upstream commit 8642541b255bfb5dc39cd351a178be09013a55d6
+Version: llama.cpp 0.9.0, upstream commit cd959bae99ff4bed22bef2604f45241c09bbb8c8
 
 Source: git submodule at `llama-cpp-sys-2/llama.cpp` in the llama-cpp-rs
-repository, pulled by the `llama-cpp-2` dependency at llama-cpp-rs commit 0364f5da1c6a6ee37f507031f116ce4a09b28594
+repository, pulled by the `llama-cpp-2` dependency at llama-cpp-rs commit d94c59486926bfbaa2e7ebfcf142fcfc3be24ede
 (crate versions: llama-cpp-2 0.1.162 / llama-cpp-sys-2 0.1.162).
 
 Upstream: <https://github.com/ggml-org/llama.cpp>
