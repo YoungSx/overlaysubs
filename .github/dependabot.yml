@@ -11,6 +11,12 @@ updates:
       - "rust"
     commit-message:
       prefix: "chore(deps)"
+    ignore:
+      # src-tauri's `windows` has to stay on the version tauri itself uses: `WebviewWindow::hwnd()`
+      # hands out tauri's `HWND`, and a second `windows` version is a different type, so the Windows
+      # build breaks (CI does not compile it, which is how #124's 0.62 -> 0.101 passed). Bump it by
+      # hand, in the same change as the tauri update that moves tauri's `windows`.
+      - dependency-name: "windows"
     groups:
       cargo-patch:
         applies-to: "version-updates"
