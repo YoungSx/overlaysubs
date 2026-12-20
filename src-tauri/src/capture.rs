@@ -18,7 +18,7 @@ mod sck;
 #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 const ERR_APP_NOT_RUNNING: &str = "E_APP_NOT_RUNNING";
 
-#[derive(Debug, Clone, Serialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Source {
     System { device: Option<String> },
@@ -26,35 +26,6 @@ pub enum Source {
     /// One app's audio only. `device` is the app: its bundle identifier on macOS, its executable
     /// name on Windows. The field keeps the name the other sources use so the UI edits one key.
     App { device: Option<String> },
-}
-
-impl<'de> Deserialize<'de> for Source {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        // The derived impl, kept private so the fallback below is the only way in.
-        #[derive(Deserialize)]
-        #[serde(tag = "kind", rename_all = "lowercase")]
-        enum Known {
-            System { device: Option<String> },
-            Mic { device: Option<String> },
-            App { device: Option<String> },
-        }
-
-        let value = serde_json::Value::deserialize(deserializer)?;
-        // A settings file written by a newer build can name a source this build does not have yet
-        // (downgrading after trying a prerelease). Fall back to the default source for that field
-        // only, instead of failing the whole file and resetting every other setting. A known kind
-        // with a malformed body is still an error, as before.
-        match value.get("kind").and_then(serde_json::Value::as_str) {
-            Some("system" | "mic" | "app") => Known::deserialize(value)
-                .map(|known| match known {
-                    Known::System { device } => Source::System { device },
-                    Known::Mic { device } => Source::Mic { device },
-                    Known::App { device } => Source::App { device },
-                })
-                .map_err(serde::de::Error::custom),
-            _ => Ok(Source::System { device: None }),
-        }
-    }
 }
 
 /// The apps whose audio can be captured on its own, as (id, label). On macOS this asks for the
@@ -189,32 +160,4 @@ fn start_cpal(src: &Source, tx: Sender<Vec<f32>>) -> Result<Capture, String> {
     });
     ready_rx.recv().map_err(|e| e.to_string())??;
     Ok(Capture { stop })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::Source;
-
-    #[test]
-    fn unknown_source_kind_falls_back_to_system() {
-        // A kind only a newer build knows (e.g. downgrading after a prerelease) must not fail the
-        // whole settings file: this field alone falls back to the default source.
-        let source: Source = serde_json::from_str(r#"{"kind":"future-source","device":"something"}"#).unwrap();
-        assert_eq!(source, Source::System { device: None });
-    }
-
-    #[test]
-    fn known_source_kinds_still_parse_with_their_device() {
-        let mic: Source = serde_json::from_str(r#"{"kind":"mic","device":"USB Mic"}"#).unwrap();
-        assert_eq!(mic, Source::Mic { device: Some("USB Mic".into()) });
-        let app: Source = serde_json::from_str(r#"{"kind":"app","device":null}"#).unwrap();
-        assert_eq!(app, Source::App { device: None });
-        // Serialization is unchanged, so older builds still read what this build writes.
-        assert_eq!(serde_json::to_string(&mic).unwrap(), r#"{"kind":"mic","device":"USB Mic"}"#);
-    }
-
-    #[test]
-    fn malformed_known_source_kind_is_still_an_error() {
-        assert!(serde_json::from_str::<Source>(r#"{"kind":"mic","device":42}"#).is_err());
-    }
 }

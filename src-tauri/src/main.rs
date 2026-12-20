@@ -40,6 +40,7 @@ struct Settings {
     models_dir: Option<PathBuf>,
     tier: Option<Tier>,
     selection: Option<Selection>,
+    #[serde(deserialize_with = "source_or_default")]
     source: Source,
     session: SessionConfig,
     /// Where each model runs. Auto uses the GPU when this build has the backend and the hardware
@@ -68,6 +69,14 @@ struct Settings {
     theme: Option<tauri::Theme>,
     /// Pinned to the top or bottom of the screen (reserving desktop space, Windows) instead of floating.
     dock: dock::Spec,
+}
+
+/// A settings file written by a newer build can name a source this build does not have yet
+/// (downgrading after trying a prerelease). Only the source falls back to the default then, instead
+/// of the whole file failing to parse and every other setting being reset (#80).
+fn source_or_default<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Source, D::Error> {
+    let source = serde_json::Value::deserialize(d)?;
+    Ok(serde_json::from_value(source).unwrap_or_else(|_| Settings::default().source))
 }
 
 impl Default for Settings {
@@ -1404,9 +1413,13 @@ mod tests {
         // A settings.json from a newer build whose source this build does not know yet: only the
         // source falls back to the default, the models folder and target language survive (#80).
         let s: Settings = serde_json::from_str(r#"{"models_dir":"/models","source":{"kind":"future-source","device":null},"session":{"target_lang":"ja"}}"#).unwrap();
-        assert!(matches!(s.source, Source::System { device: None }));
+        assert_eq!(s.source, Source::System { device: None });
         assert_eq!(s.models_dir.as_deref(), Some(std::path::Path::new("/models")));
         assert_eq!(s.session.target_lang, "ja");
+
+        // A source this build knows is read as before.
+        let s: Settings = serde_json::from_str(r#"{"source":{"kind":"mic","device":"USB Mic"}}"#).unwrap();
+        assert_eq!(s.source, Source::Mic { device: Some("USB Mic".into()) });
     }
 
     #[test]
