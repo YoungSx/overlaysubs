@@ -1400,6 +1400,16 @@ mod tests {
     }
 
     #[test]
+    fn unknown_source_kind_keeps_the_rest_of_the_settings() {
+        // A settings.json from a newer build whose source this build does not know yet: only the
+        // source falls back to the default, the models folder and target language survive (#80).
+        let s: Settings = serde_json::from_str(r#"{"models_dir":"/models","source":{"kind":"future-source","device":null},"session":{"target_lang":"ja"}}"#).unwrap();
+        assert!(matches!(s.source, Source::System { device: None }));
+        assert_eq!(s.models_dir.as_deref(), Some(std::path::Path::new("/models")));
+        assert_eq!(s.session.target_lang, "ja");
+    }
+
+    #[test]
     fn saved_settings_write_the_device_choices_and_drop_the_legacy_keys() {
         // The legacy fields only ever parse: a save must not bring them back, or the UI would keep
         // showing (and migrating) settings that no longer exist.
