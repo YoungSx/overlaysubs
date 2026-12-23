@@ -323,8 +323,31 @@ fn checked(response: Response) -> Result<Response, String> {
     if response.status().is_success() {
         Ok(response)
     } else {
-        Err(format!("E_CLOUD_HTTP|{}", response.status().as_u16()))
+        let status = response.status().as_u16();
+        let detail = response
+            .text()
+            .ok()
+            .and_then(|body| provider_error_detail(&body))
+            .unwrap_or_default();
+        if detail.is_empty() {
+            Err(format!("E_CLOUD_HTTP|{status}"))
+        } else {
+            Err(format!("E_CLOUD_HTTP|{status}|{detail}"))
+        }
     }
+}
+
+fn provider_error_detail(body: &str) -> Option<String> {
+    let value = serde_json::from_str::<serde_json::Value>(body).ok()?;
+    let detail = ["message", "error", "detail", "msg"]
+        .into_iter()
+        .find_map(|key| value.get(key).and_then(serde_json::Value::as_str))?;
+    let detail: String = detail
+        .chars()
+        .filter(|c| *c != '\r' && *c != '\n')
+        .take(240)
+        .collect();
+    (!detail.is_empty()).then_some(detail)
 }
 
 fn wav_pcm16(pcm: &[f32]) -> Vec<u8> {
@@ -418,5 +441,15 @@ mod tests {
                 .as_str(),
             "https://example.test/v1/chat/completions"
         );
+    }
+
+    #[test]
+    fn extracts_provider_error_without_returning_the_full_body() {
+        assert_eq!(
+            provider_error_detail(r#"{"code":30001,"message":"insufficient balance"}"#),
+            Some("insufficient balance".into())
+        );
+        assert_eq!(provider_error_detail(r#"{"message":"line 1\nline 2"}"#), Some("line 1line 2".into()));
+        assert_eq!(provider_error_detail("not json"), None);
     }
 }
