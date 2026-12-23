@@ -302,7 +302,7 @@ function CloudBackendCard({ kind, label }: { kind: "asr" | "translator"; label: 
   const setBackend = (value: string) => void commit((d) => { if (kind === "asr") d.asr_backend = value as "local" | "cloud"; else d.translator_backend = value as "local" | "cloud" })
   const saveConfig = () => void run(`cloud-save:${kind}`, async () => {
     if (!baseDraft.trim() || !modelDraft.trim()) throw "E_CLOUD_CONFIG|"
-    if (key.trim()) await invoke("store_cloud_api_key", { kind, api_key: key.trim() })
+    if (key.trim()) await invoke("store_cloud_api_key", { kind, apiKey: key.trim() })
     if (!(await commit((d) => {
       if (kind === "asr") { d.asr_api_base_url = baseDraft.trim(); d.asr_api_model = modelDraft.trim() }
       else { d.translator_api_base_url = baseDraft.trim(); d.translator_api_model = modelDraft.trim() }
@@ -311,18 +311,18 @@ function CloudBackendCard({ kind, label }: { kind: "asr" | "translator"; label: 
     toast(t("cloud_config_saved"))
   })
   const testConfig = () => void run(`cloud-test:${kind}`, async () => {
-    await invoke("cloud_api_test", { kind, base_url: baseDraft.trim(), model: modelDraft.trim(), api_key: key.trim() || null })
+    await invoke("cloud_api_test", { kind, baseUrl: baseDraft.trim(), model: modelDraft.trim(), apiKey: key.trim() || null })
     toast(t("cloud_test_ok"))
   })
   const removeKey = () => void run(`key-remove:${kind}`, async () => {
-    await invoke("store_cloud_api_key", { kind, api_key: null })
+    await invoke("store_cloud_api_key", { kind, apiKey: null })
     await refresh()
     toast(t("cloud_key_removed"))
   })
   const fetchModels = () => {
     setLoading(true)
     void run(`cloud-models:${kind}`, async () => {
-      const list = await invoke("cloud_api_models", { kind, base_url: baseDraft, api_key: key.trim() || null })
+      const list = await invoke("cloud_api_models", { kind, baseUrl: baseDraft, apiKey: key.trim() || null })
       setModels(list)
       toast(t("cloud_models_loaded"))
     }).finally(() => setLoading(false))
@@ -336,7 +336,7 @@ function CloudBackendCard({ kind, label }: { kind: "asr" | "translator"; label: 
         <div className="space-y-3 border-t border-border/60 py-3.5">
           <p className="text-[12px] leading-relaxed text-muted-foreground">{t("cloud_compat_note")}</p>
           <label className="block text-[12px] font-medium">{t("cloud_api_url")}
-            <Input className="mt-1.5" value={baseDraft} onChange={(e) => setBaseDraft(e.target.value)} onBlur={() => void saveConfig()} placeholder="https://api.openai.com/v1" />
+            <Input className="mt-1.5" value={baseDraft} onChange={(e) => setBaseDraft(e.target.value)} placeholder="https://api.openai.com/v1" />
           </label>
           <label className="block text-[12px] font-medium">{t("cloud_api_key")}
             <div className="mt-1.5 flex gap-2"><Input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder={configured ? t("cloud_key_set") : t("cloud_key_placeholder")} />{configured && <Button size="icon-sm" variant="ghost" aria-label={t("cloud_remove_key")} title={t("cloud_remove_key")} onClick={removeKey}><Trash2 className="size-3.5" /></Button>}</div>
