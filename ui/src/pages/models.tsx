@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Check, CircleAlert, Cpu, Download, FolderOpen, Gauge, KeyRound, ListRestart, Trash2, Zap } from "lucide-react"
+import { Check, CircleAlert, Cpu, Download, FolderOpen, Gauge, ListRestart, Save, TestTube2, Trash2, Zap } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
@@ -300,21 +300,29 @@ function CloudBackendCard({ kind, label }: { kind: "asr" | "translator"; label: 
   const [loading, setLoading] = React.useState(false)
   React.useEffect(() => { setBaseDraft(baseUrl); setModelDraft(model) }, [baseUrl, model])
   const setBackend = (value: string) => void commit((d) => { if (kind === "asr") d.asr_backend = value as "local" | "cloud"; else d.translator_backend = value as "local" | "cloud" })
-  const saveConfig = () => commit((d) => {
-    if (kind === "asr") { d.asr_api_base_url = baseDraft; d.asr_api_model = modelDraft }
-    else { d.translator_api_base_url = baseDraft; d.translator_api_model = modelDraft }
-  })
-  const saveKey = () => void run(`key:${kind}`, async () => {
-    await invoke("store_cloud_api_key", { kind, api_key: key.trim() || null })
-    setKey("")
+  const saveConfig = () => void run(`cloud-save:${kind}`, async () => {
+    if (!baseDraft.trim() || !modelDraft.trim()) throw "E_CLOUD_CONFIG|"
+    if (key.trim()) await invoke("store_cloud_api_key", { kind, api_key: key.trim() })
+    if (!(await commit((d) => {
+      if (kind === "asr") { d.asr_api_base_url = baseDraft.trim(); d.asr_api_model = modelDraft.trim() }
+      else { d.translator_api_base_url = baseDraft.trim(); d.translator_api_model = modelDraft.trim() }
+    }))) return
     await refresh()
-    toast(t("cloud_key_saved"))
+    toast(t("cloud_config_saved"))
+  })
+  const testConfig = () => void run(`cloud-test:${kind}`, async () => {
+    await invoke("cloud_api_test", { kind, base_url: baseDraft.trim(), model: modelDraft.trim(), api_key: key.trim() || null })
+    toast(t("cloud_test_ok"))
+  })
+  const removeKey = () => void run(`key-remove:${kind}`, async () => {
+    await invoke("store_cloud_api_key", { kind, api_key: null })
+    await refresh()
+    toast(t("cloud_key_removed"))
   })
   const fetchModels = () => {
     setLoading(true)
     void run(`cloud-models:${kind}`, async () => {
-      if (!(await saveConfig())) return
-      const list = await invoke("cloud_api_models", { kind, base_url: baseDraft })
+      const list = await invoke("cloud_api_models", { kind, base_url: baseDraft, api_key: key.trim() || null })
       setModels(list)
       toast(t("cloud_models_loaded"))
     }).finally(() => setLoading(false))
@@ -331,11 +339,15 @@ function CloudBackendCard({ kind, label }: { kind: "asr" | "translator"; label: 
             <Input className="mt-1.5" value={baseDraft} onChange={(e) => setBaseDraft(e.target.value)} onBlur={() => void saveConfig()} placeholder="https://api.openai.com/v1" />
           </label>
           <label className="block text-[12px] font-medium">{t("cloud_api_key")}
-            <div className="mt-1.5 flex gap-2"><Input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder={configured ? t("cloud_key_set") : t("cloud_key_placeholder")} /><Button size="sm" variant="outline" onClick={saveKey} disabled={!key.trim()}><KeyRound className="size-3.5" />{t("cloud_save_key")}</Button>{configured && <Button size="icon-sm" variant="ghost" aria-label={t("cloud_remove_key")} title={t("cloud_remove_key")} onClick={() => { setKey(""); void run(`key:${kind}`, async () => { await invoke("store_cloud_api_key", { kind, api_key: null }); await refresh(); toast(t("cloud_key_removed")) }) }}><Trash2 className="size-3.5" /></Button>}</div>
+            <div className="mt-1.5 flex gap-2"><Input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder={configured ? t("cloud_key_set") : t("cloud_key_placeholder")} />{configured && <Button size="icon-sm" variant="ghost" aria-label={t("cloud_remove_key")} title={t("cloud_remove_key")} onClick={removeKey}><Trash2 className="size-3.5" /></Button>}</div>
           </label>
           <label className="block text-[12px] font-medium">{t("cloud_model_id")}
-            <div className="mt-1.5 flex gap-2"><Input value={modelDraft} onChange={(e) => setModelDraft(e.target.value)} onBlur={() => void saveConfig()} list={`cloud-models-${kind}`} placeholder={kind === "asr" ? "whisper-1" : "gpt-4o-mini"} /><datalist id={`cloud-models-${kind}`}>{models.map((id) => <option key={id} value={id} />)}</datalist><Button size="sm" variant="outline" onClick={fetchModels} disabled={loading || !configured}><ListRestart className="size-3.5" />{loading ? t("loading") : t("cloud_get_models")}</Button></div>
+            <div className="mt-1.5 flex gap-2"><Input value={modelDraft} onChange={(e) => setModelDraft(e.target.value)} list={`cloud-models-${kind}`} placeholder={kind === "asr" ? "whisper-1" : "gpt-4o-mini"} /><datalist id={`cloud-models-${kind}`}>{models.map((id) => <option key={id} value={id} />)}</datalist><Button size="sm" variant="outline" onClick={fetchModels} disabled={loading || (!configured && !key.trim())}><ListRestart className="size-3.5" />{loading ? t("loading") : t("cloud_get_models")}</Button></div>
           </label>
+          <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 pt-3">
+            <Button size="sm" variant="outline" onClick={testConfig} disabled={loading}><TestTube2 className="size-3.5" />{t("cloud_test")}</Button>
+            <Button size="sm" onClick={saveConfig} disabled={loading || (!configured && !key.trim())}><Save className="size-3.5" />{t("cloud_save_config")}</Button>
+          </div>
           {snapshot.running && <p className="text-[12px] text-muted-foreground">{t("cloud_restart_note")}</p>}
         </div>
       )}

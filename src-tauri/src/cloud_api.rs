@@ -52,10 +52,13 @@ pub fn set_key(kind: ApiKind, value: Option<&str>) -> Result<bool, String> {
     let entry = keyring::Entry::new(SERVICE, kind.account())
         .map_err(|_| "E_CLOUD_SECRET_STORE|".to_string())?;
     match value.map(str::trim).filter(|v| !v.is_empty()) {
-        Some(value) => entry
-            .set_password(value)
-            .map(|_| true)
-            .map_err(|_| "E_CLOUD_SECRET_STORE|".into()),
+        Some(value) => {
+            entry.set_password(value).map_err(|_| "E_CLOUD_SECRET_STORE|".to_string())?;
+            match entry.get_password() {
+                Ok(saved) if saved == value => Ok(true),
+                _ => Err("E_CLOUD_SECRET_STORE|".into()),
+            }
+        }
         None => match entry.delete_credential() {
             Ok(()) | Err(keyring::Error::NoEntry) => Ok(false),
             Err(_) => Err("E_CLOUD_SECRET_STORE|".into()),
@@ -95,6 +98,10 @@ pub fn models(base_url: &str, api_key: &str) -> Result<Vec<String>, String> {
     ids.sort();
     ids.dedup();
     Ok(ids)
+}
+
+pub fn validate(base_url: &str, model: &str) -> Result<(), String> {
+    validate_config(base_url, model)
 }
 
 pub struct OpenAiAsr {

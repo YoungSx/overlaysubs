@@ -426,10 +426,27 @@ fn store_cloud_api_key(kind: String, api_key: Option<String>) -> Result<bool, St
 }
 
 #[tauri::command]
-async fn cloud_api_models(kind: String, base_url: String) -> Result<Vec<String>, String> {
+async fn cloud_api_models(kind: String, base_url: String, api_key: Option<String>) -> Result<Vec<String>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let key = cloud_api::key(cloud_api::ApiKind::parse(&kind)?)?.ok_or("E_CLOUD_KEY_REQUIRED|".to_string())?;
+        let kind = cloud_api::ApiKind::parse(&kind)?;
+        let key = match api_key.filter(|value| !value.trim().is_empty()) {
+            Some(value) => value,
+            None => cloud_api::key(kind)?.ok_or("E_CLOUD_KEY_REQUIRED|".to_string())?,
+        };
         cloud_api::models(&base_url, &key)
+    }).await.map_err(|_| "E_CLOUD_NETWORK|".to_string())?
+}
+
+#[tauri::command]
+async fn cloud_api_test(kind: String, base_url: String, model: String, api_key: Option<String>) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let kind = cloud_api::ApiKind::parse(&kind)?;
+        cloud_api::validate(&base_url, &model)?;
+        let key = match api_key.filter(|value| !value.trim().is_empty()) {
+            Some(value) => value,
+            None => cloud_api::key(kind)?.ok_or("E_CLOUD_KEY_REQUIRED|".to_string())?,
+        };
+        cloud_api::models(&base_url, &key).map(|_| ())
     }).await.map_err(|_| "E_CLOUD_NETWORK|".to_string())?
 }
 
@@ -1306,7 +1323,7 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            snapshot, save_settings, store_cloud_api_key, cloud_api_models, detect, download, delete_model, benchmark, start, stop, history, export_history, terms_text, accept_terms, set_click_through, reset_overlay_position, open_url, show_overlay, set_overlay_preview, check_update, download_update, install_update, startup_error, audio_apps, ui_error, read_log, save_log
+            snapshot, save_settings, store_cloud_api_key, cloud_api_models, cloud_api_test, detect, download, delete_model, benchmark, start, stop, history, export_history, terms_text, accept_terms, set_click_through, reset_overlay_position, open_url, show_overlay, set_overlay_preview, check_update, download_update, install_update, startup_error, audio_apps, ui_error, read_log, save_log
         ])
         .build(tauri::generate_context!())
         .expect("error while building overlaysubs")
