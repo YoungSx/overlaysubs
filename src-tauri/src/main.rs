@@ -36,6 +36,14 @@ use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 /// the GPU choices instead of offering a switch that the build cannot honour.
 const GPU_BUILD: bool = cfg!(any(feature = "vulkan", feature = "cuda", feature = "metal"));
 
+fn digest_hex(bytes: &[u8]) -> String {
+    Sha256::digest(bytes)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect::<Vec<_>>()
+        .join("")
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 struct Settings {
@@ -420,7 +428,7 @@ fn store_cloud_api_key(kind: String, api_key: Option<String>) -> Result<bool, St
 #[tauri::command]
 async fn cloud_api_models(kind: String, base_url: String) -> Result<Vec<String>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let key = cloud_api::key(cloud_api::ApiKind::parse(&kind))?.ok_or("E_CLOUD_KEY_REQUIRED|".to_string())?;
+        let key = cloud_api::key(cloud_api::ApiKind::parse(&kind)?)?.ok_or("E_CLOUD_KEY_REQUIRED|".to_string())?;
         cloud_api::models(&base_url, &key)
     }).await.map_err(|_| "E_CLOUD_NETWORK|".to_string())?
 }
@@ -502,8 +510,8 @@ fn ensure_engines(app: &AppHandle, st: &App) -> Result<(), String> {
         asr_api_model: s.asr_api_model.clone(),
         translator_api_base_url: s.translator_api_base_url.clone(),
         translator_api_model: s.translator_api_model.clone(),
-        asr_api_key_hash: asr_api_key.as_ref().map(|k| format!("{:x}", Sha256::digest(k.as_bytes()))),
-        translator_api_key_hash: translator_api_key.as_ref().map(|k| format!("{:x}", Sha256::digest(k.as_bytes()))),
+        asr_api_key_hash: asr_api_key.as_ref().map(|k| digest_hex(k.as_bytes())),
+        translator_api_key_hash: translator_api_key.as_ref().map(|k| digest_hex(k.as_bytes())),
     };
     let mut eng = st.engines.lock().unwrap();
     // Compare the requested config: after a CPU fallback the loaded engines are on the CPU but a
@@ -682,7 +690,7 @@ fn start(app: AppHandle, st: State<App>) -> Result<(), String> {
                 seen = pos;
                 let mut g = engines.lock().unwrap();
                 let Some(e) = g.as_mut() else { return };
-                let (asr, mt): (&mut dyn Asr, &mut dyn Translator) = (&mut e.asr, &mut e.mt);
+                let (asr, mt): (&mut dyn Asr, &mut dyn Translator) = (&mut *e.asr, &mut *e.mt);
                 if let Err(err) = session.handle(ev, asr, mt, &mut emit) {
                     report(&emit_app, err);
                 }
