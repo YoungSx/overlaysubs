@@ -7,7 +7,10 @@ export function setupState(snapshot: Snapshot) {
   const missing = sel
     ? [sel.vad, ...(s.asr_backend === "cloud" ? [] : [sel.asr]), ...(s.translator_backend === "cloud" ? [] : [sel.translator])].filter((id) => !snapshot.downloaded.includes(id))
     : []
-  return { selected: sel, missing, ready: !!sel && missing.length === 0 }
+  const cloudMissing =
+    (s.asr_backend === "cloud" && !snapshot.asr_api_configured) ||
+    (s.translator_backend === "cloud" && !snapshot.translator_api_configured)
+  return { selected: sel, missing, cloudMissing, ready: !!sel && missing.length === 0 && !cloudMissing }
 }
 
 export function modelById(snapshot: Snapshot, id: string) {

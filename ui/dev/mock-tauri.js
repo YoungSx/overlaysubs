@@ -35,6 +35,12 @@ const settings = {
   },
   asr_device: "auto",
   translator_device: "auto",
+  asr_backend: "local",
+  translator_backend: "local",
+  asr_api_base_url: "https://api.openai.com/v1",
+  asr_api_model: "whisper-1",
+  translator_api_base_url: "https://api.openai.com/v1",
+  translator_api_model: "gpt-4o-mini",
   hotkey: "CmdOrCtrl+Shift+T",
   ui_lang: "en",
   overlay: {},
@@ -52,6 +58,8 @@ const state = {
   running: false,
   overlay_visible: false,
   downloaded: ["silero-vad-v6.2.0"],
+  asr_api_configured: false,
+  translator_api_configured: false,
   history: [
     { start_ms: 12000, end_ms: 16000, lang: "ja", source: "こんにちは、今日はよろしくお願いします。", translation: "Hello, thanks for having me today." },
     { start_ms: 17000, end_ms: 21000, lang: "ja", source: "まず最初に、このアプリの仕組みを説明します。", translation: "First, I'll explain how this app works.", speaker: 1 },
@@ -66,6 +74,8 @@ const emit = (event, payload) => {
 
 const snapshot = () => ({
   settings: JSON.parse(JSON.stringify(settings)),
+  asr_api_configured: state.asr_api_configured,
+  translator_api_configured: state.translator_api_configured,
   terms_accepted: state.terms,
   registry: { models: MODELS },
   downloaded: [...state.downloaded],
@@ -98,6 +108,24 @@ const commands = {
   save_settings: ({ settings: next }) => {
     Object.assign(settings, JSON.parse(JSON.stringify(next)))
     emit("settings", JSON.parse(JSON.stringify(settings)))
+  },
+  store_cloud_api_key: ({ kind, apiKey }) => {
+    const ok = !!apiKey
+    if (kind === "asr") state.asr_api_configured = ok
+    else state.translator_api_configured = ok
+    return ok
+  },
+  cloud_api_models: async ({ kind }) => {
+    await new Promise((r) => setTimeout(r, 350))
+    return kind === "asr"
+      ? ["whisper-1", "gpt-4o-transcribe", "FunAudioLLM/SenseVoiceSmall"]
+      : ["gpt-4o-mini", "gpt-4o", "Index-Translate-9B", "Qwen/Qwen2.5-7B-Instruct"]
+  },
+  cloud_api_test: async ({ baseUrl, apiKey, kind }) => {
+    await new Promise((r) => setTimeout(r, 450))
+    const configured = kind === "asr" ? state.asr_api_configured : state.translator_api_configured
+    if (!baseUrl || !baseUrl.startsWith("http")) throw "E_CLOUD_URL|"
+    if (!apiKey && !configured) throw "E_CLOUD_KEY_REQUIRED|"
   },
   accept_terms: () => {
     state.terms = true
