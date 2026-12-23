@@ -378,8 +378,12 @@ export function SettingsProvider({
   // First launch: the Translate page would be an empty shell without models, so open setup.
   const setupReady = React.useMemo(() => {
     const sel = snapshot.settings.selection
-    return !!sel && [sel.vad, sel.asr, sel.translator].every((id) => snapshot.downloaded.includes(id))
-  }, [snapshot.settings.selection, snapshot.downloaded])
+    if (!sel) return false
+    const needed = [sel.vad]
+    if (snapshot.settings.asr_backend !== "cloud") needed.push(sel.asr)
+    if (snapshot.settings.translator_backend !== "cloud") needed.push(sel.translator)
+    return needed.every((id) => snapshot.downloaded.includes(id))
+  }, [snapshot.settings, snapshot.downloaded])
   const firstRender = React.useRef(true)
   React.useEffect(() => {
     if (!firstRender.current) return

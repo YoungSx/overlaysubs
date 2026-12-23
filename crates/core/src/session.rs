@@ -38,6 +38,7 @@ fn strip_overlap(overlap: &str, text: &str) -> usize {
 pub trait Asr: Send {
     /// `lang = None` auto-detects. `prompt` biases spelling (glossary terms, previous sentence); may be empty.
     fn transcribe(&mut self, pcm: &[f32], lang: Option<&str>, prompt: &str) -> Result<Transcript, String>;
+    fn benchmark(&mut self, _pcm: &[f32]) -> Result<(), String> { Err("benchmark is only available for local models".into()) }
 }
 
 pub trait Translator: Send {

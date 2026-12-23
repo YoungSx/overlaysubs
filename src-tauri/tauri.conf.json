@@ -28,7 +28,7 @@
     "copyright": "OverlaySubs contributors. Built with PLaMo.",
     "publisher": "OverlaySubs contributors",
     "shortDescription": "Real-time transcription and translation of PC audio with subtitle overlay",
-    "longDescription": "OverlaySubs transcribes and translates any audio playing on your PC in real time and shows it as a subtitle overlay. No API key is required: audio and text are processed locally and never sent anywhere. It works offline once the models are downloaded.",
+    "longDescription": "OverlaySubs transcribes and translates any audio playing on your PC in real time and shows it as a subtitle overlay. Local processing is the default, with optional OpenAI-compatible cloud APIs that can be selected independently for speech recognition and translation.",
     "category": "Utility",
     "windows": { "nsis": { "installMode": "currentUser" } },
     "macOS": { "minimumSystemVersion": "13.0" }

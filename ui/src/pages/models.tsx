@@ -1,5 +1,5 @@
 import * as React from "react"
-import { Check, CircleAlert, Cpu, Download, FolderOpen, Gauge, Trash2, Zap } from "lucide-react"
+import { Check, CircleAlert, Cpu, Download, FolderOpen, Gauge, KeyRound, ListRestart, Trash2, Zap } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Progress } from "@/components/ui/progress"
@@ -17,6 +17,7 @@ import {
 import { Disclosure, PageHeader, Section } from "@/components/page-header"
 import { SettingRow, SettingsCard } from "@/components/settings-field"
 import { InlineSelect } from "@/components/controls"
+import { Input } from "@/components/ui/input"
 import { useStore } from "@/app/store"
 import { invoke } from "@/lib/bridge"
 import { formatBytes, modelById, setupState } from "@/lib/setup"
@@ -84,6 +85,22 @@ export function ModelsPage() {
           </Badge>
         }
       />
+
+      <Section title={t("processing_services")} description={t("processing_services_note")}>
+        <div className="grid gap-3 lg:grid-cols-2">
+          <CloudBackendCard kind="asr" label={t("asr")} />
+          <CloudBackendCard kind="translator" label={t("translator")} />
+        </div>
+        {(s.asr_backend === "cloud" || s.translator_backend === "cloud") && (
+          <p className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/5 px-3 py-2.5 text-[12px] leading-relaxed text-muted-foreground">
+            {s.asr_backend === "cloud" && s.translator_backend === "cloud"
+              ? t("cloud_privacy_both")
+              : s.asr_backend === "cloud"
+                ? t("cloud_privacy_asr")
+                : t("cloud_privacy_translation")}
+          </p>
+        )}
+      </Section>
 
       {/* The three steps run in order, so the rail is an ordered list and names the step the reader is on. */}
       <ol className="mb-8 flex items-center gap-2">
@@ -166,13 +183,15 @@ export function ModelsPage() {
         title={fill(t("step_n"), { n: 3 })}
         description={t("step_bench_desc")}
         actions={
-          <Button size="sm" variant="outline" disabled={!ready || busy.has("bench")} onClick={measure}>
+          <Button size="sm" variant="outline" disabled={!ready || busy.has("bench") || s.asr_backend === "cloud" || s.translator_backend === "cloud"} onClick={measure}>
             {busy.has("bench") ? <Spinner /> : <Zap className="size-3.5" />}
             {busy.has("bench") ? t("benchmarking") : t("benchmark")}
           </Button>
         }
       >
-        {bench ? (
+        {(s.asr_backend === "cloud" || s.translator_backend === "cloud") ? (
+          <div className="rounded-xl border border-dashed border-border/80 px-4 py-6 text-center text-[13px] text-muted-foreground">{t("benchmark_cloud_note")}</div>
+        ) : bench ? (
           <SettingsCard>
             <SettingRow label={t("rtf")} description={t("bench_rtf_hint")}>
               <span
@@ -267,6 +286,63 @@ function HardwareSummary() {
   )
 }
 
+function CloudBackendCard({ kind, label }: { kind: "asr" | "translator"; label: string }) {
+  const { i18n, snapshot, commit, run, toast, refresh } = useStore()
+  const { t } = i18n
+  const cloud = kind === "asr" ? snapshot.settings.asr_backend === "cloud" : snapshot.settings.translator_backend === "cloud"
+  const baseUrl = kind === "asr" ? snapshot.settings.asr_api_base_url ?? "https://api.openai.com/v1" : snapshot.settings.translator_api_base_url ?? "https://api.openai.com/v1"
+  const model = kind === "asr" ? snapshot.settings.asr_api_model ?? "whisper-1" : snapshot.settings.translator_api_model ?? "gpt-4o-mini"
+  const configured = kind === "asr" ? snapshot.asr_api_configured : snapshot.translator_api_configured
+  const [key, setKey] = React.useState("")
+  const [baseDraft, setBaseDraft] = React.useState(baseUrl)
+  const [modelDraft, setModelDraft] = React.useState(model)
+  const [models, setModels] = React.useState<string[]>([])
+  const [loading, setLoading] = React.useState(false)
+  React.useEffect(() => { setBaseDraft(baseUrl); setModelDraft(model) }, [baseUrl, model])
+  const setBackend = (value: string) => void commit((d) => { if (kind === "asr") d.asr_backend = value as "local" | "cloud"; else d.translator_backend = value as "local" | "cloud" })
+  const saveConfig = () => commit((d) => {
+    if (kind === "asr") { d.asr_api_base_url = baseDraft; d.asr_api_model = modelDraft }
+    else { d.translator_api_base_url = baseDraft; d.translator_api_model = modelDraft }
+  })
+  const saveKey = () => void run(`key:${kind}`, async () => {
+    await invoke("store_cloud_api_key", { kind, api_key: key.trim() || null })
+    setKey("")
+    await refresh()
+    toast(t("cloud_key_saved"))
+  })
+  const fetchModels = () => {
+    setLoading(true)
+    void run(`cloud-models:${kind}`, async () => {
+      if (!(await saveConfig())) return
+      const list = await invoke("cloud_api_models", { kind, base_url: baseDraft })
+      setModels(list)
+      toast(t("cloud_models_loaded"))
+    }).finally(() => setLoading(false))
+  }
+  return (
+    <SettingsCard className="px-4">
+      <SettingRow label={label} description={t("backend_choice_note")}>
+        <InlineSelect ariaLabel={label} value={cloud ? "cloud" : "local"} onChange={setBackend} options={[{ value: "local", label: t("backend_local") }, { value: "cloud", label: t("backend_cloud") }]} />
+      </SettingRow>
+      {cloud && (
+        <div className="space-y-3 border-t border-border/60 py-3.5">
+          <p className="text-[12px] leading-relaxed text-muted-foreground">{t("cloud_compat_note")}</p>
+          <label className="block text-[12px] font-medium">{t("cloud_api_url")}
+            <Input className="mt-1.5" value={baseDraft} onChange={(e) => setBaseDraft(e.target.value)} onBlur={() => void saveConfig()} placeholder="https://api.openai.com/v1" />
+          </label>
+          <label className="block text-[12px] font-medium">{t("cloud_api_key")}
+            <div className="mt-1.5 flex gap-2"><Input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder={configured ? t("cloud_key_set") : t("cloud_key_placeholder")} /><Button size="sm" variant="outline" onClick={saveKey} disabled={!key.trim()}><KeyRound className="size-3.5" />{t("cloud_save_key")}</Button>{configured && <Button size="icon-sm" variant="ghost" aria-label={t("cloud_remove_key")} title={t("cloud_remove_key")} onClick={() => { setKey(""); void run(`key:${kind}`, async () => { await invoke("store_cloud_api_key", { kind, api_key: null }); await refresh(); toast(t("cloud_key_removed")) }) }}><Trash2 className="size-3.5" /></Button>}</div>
+          </label>
+          <label className="block text-[12px] font-medium">{t("cloud_model_id")}
+            <div className="mt-1.5 flex gap-2"><Input value={modelDraft} onChange={(e) => setModelDraft(e.target.value)} onBlur={() => void saveConfig()} list={`cloud-models-${kind}`} placeholder={kind === "asr" ? "whisper-1" : "gpt-4o-mini"} /><datalist id={`cloud-models-${kind}`}>{models.map((id) => <option key={id} value={id} />)}</datalist><Button size="sm" variant="outline" onClick={fetchModels} disabled={loading || !configured}><ListRestart className="size-3.5" />{loading ? t("loading") : t("cloud_get_models")}</Button></div>
+          </label>
+          {snapshot.running && <p className="text-[12px] text-muted-foreground">{t("cloud_restart_note")}</p>}
+        </div>
+      )}
+    </SettingsCard>
+  )
+}
+
 function ModelRow({
   kind,
   selectionKey,
@@ -288,6 +364,7 @@ function ModelRow({
   const models = snapshot.registry.models.filter((m) => m.kind === kind)
   const have = snapshot.downloaded.includes(current.id)
   const p = progress[current.id]
+  const active = kind === "vad" || (selectionKey === "asr" ? snapshot.settings.asr_backend !== "cloud" : snapshot.settings.translator_backend !== "cloud")
 
   const deviceOptions = [
     { value: "auto", label: t("run_auto") },
@@ -330,7 +407,9 @@ function ModelRow({
         </div>
 
         <div className="flex items-center justify-end gap-2">
-          {have ? (
+          {!active ? (
+            <span className="text-[12px] text-muted-foreground">{t("local_model_not_needed")}</span>
+          ) : have ? (
             <>
               <span className="inline-flex items-center gap-1 text-[12px] text-success">
                 <Check className="size-3.5" strokeWidth={2.6} />

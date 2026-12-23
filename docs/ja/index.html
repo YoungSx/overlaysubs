@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OverlaySubs — PC の音声をリアルタイムで翻訳する字幕オーバーレイ</title>
-<meta name="description" content="OverlaySubs は、PC で再生される音声をリアルタイムで文字起こし・翻訳し、字幕としてオーバーレイ表示する無料のデスクトップアプリです。API キー不要、データは端末内で処理。Windows 10/11 (x64) と macOS 13+ (Apple Silicon) に対応。ダウンロード・インストール・使い方・FAQ・アンインストール方法を掲載。GitHub アカウントは不要です。">
+<meta name="description" content="OverlaySubs は、PC で再生される音声をリアルタイムで文字起こし・翻訳し、字幕としてオーバーレイ表示するデスクトップアプリです。ローカル処理が既定で、文字起こしと翻訳には OpenAI 互換クラウド API も個別に選べます。">
 <meta name="color-scheme" content="light">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ja_JP">
 <meta property="og:locale:alternate" content="en_US">
 <meta property="og:url" content="https://sp-yduck.github.io/overlaysubs/ja/">
 <meta property="og:title" content="OverlaySubs — PC の音声をリアルタイムで翻訳する字幕オーバーレイ">
-<meta property="og:description" content="PC で再生される音声をリアルタイムで文字起こし・翻訳し、字幕としてオーバーレイ表示する無料のデスクトップアプリです。API キー不要で、音声とテキストは端末内で処理されます。">
+<meta property="og:description" content="PC で再生される音声をリアルタイムで文字起こし・翻訳し、字幕として表示するデスクトップアプリです。ローカル処理が既定で、文字起こしと翻訳には OpenAI 互換クラウド API も個別に選べます。">
 <meta property="og:image" content="https://sp-yduck.github.io/overlaysubs/images/overlay.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://sp-yduck.github.io/overlaysubs/ja/">
@@ -59,11 +59,11 @@
       <div>
         <p class="lead">
           OverlaySubs（オーバーレイサブス）は、PC で再生されるあらゆる音声をリアルタイムで文字起こし・翻訳し、
-          最前面のオーバーレイに字幕として表示する無料のデスクトップアプリです。API キーは不要で、音声もテキストも端末の外に出ません。
+          最前面のオーバーレイに字幕として表示するデスクトップアプリです。ローカル処理が既定で、文字起こしと翻訳には OpenAI 互換クラウド API も個別に選べます。
         </p>
         <ul class="facts">
-          <li>API キー不要・無料</li>
-          <li>データは端末内で処理</li>
+          <li>ローカル処理が既定</li>
+          <li>処理ごとにクラウド API を選択可能</li>
           <li>テレメトリなし</li>
           <li>Windows 10/11 (x64)</li>
           <li>macOS 13+ (Apple Silicon)</li>
@@ -262,7 +262,7 @@
 
         <div class="block">
           <p>
-            音声・文字起こし・翻訳データは外部に送信されません。テレメトリはありません。
+            ローカルモードでは音声・文字起こし・翻訳データは端末内にとどまります。クラウド文字起こしでは音声を、クラウド翻訳では認識した文章と翻訳の文脈を設定した API に送信します。テレメトリはありません。
             通信はモデルのダウンロード、起動時（と「更新を確認」を押したとき）に新しいリリースがあるかを確認する GitHub API への匿名のリクエスト 1 回、そして（オフにしていなければ）そのリリースのインストーラーの GitHub からのダウンロードだけです（いずれもアカウント・トークン・個人データは送信しません。失敗しても何も起きません）。
             モデルをダウンロードした後はオフラインでも動作します。
           </p>
@@ -451,7 +451,7 @@
         </details>
         <details>
           <summary>オフラインでも使えますか？</summary>
-          <p>使えます。モデルのダウンロードが終わった後は、ネットワークがなくても文字起こし・翻訳が動作します。起動時（と「更新を確認」を押したとき）のバージョン確認だけはネットワークを使いますが、確認できない場合は何も表示されず、アプリの動作に影響しません。音声・文字起こし・翻訳データは外部に送信されません。</p>
+          <p>ローカルモードは、モデルのダウンロードが終わった後はネットワークがなくても動作します。クラウドモードでは設定したサービスへの接続が必要です。起動時（と「更新を確認」を押したとき）のバージョン確認もネットワークを使いますが、確認できない場合は何も表示されず、アプリの動作に影響しません。</p>
         </details>
         <details>
           <summary>商用利用できますか？</summary>

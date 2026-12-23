@@ -3,7 +3,10 @@ import type { Snapshot } from "./types"
 /** The three models a session needs; the speaker models are optional and ship with the app. */
 export function setupState(snapshot: Snapshot) {
   const sel = snapshot.settings.selection
-  const missing = sel ? [sel.vad, sel.asr, sel.translator].filter((id) => !snapshot.downloaded.includes(id)) : []
+  const s = snapshot.settings
+  const missing = sel
+    ? [sel.vad, ...(s.asr_backend === "cloud" ? [] : [sel.asr]), ...(s.translator_backend === "cloud" ? [] : [sel.translator])].filter((id) => !snapshot.downloaded.includes(id))
+    : []
   return { selected: sel, missing, ready: !!sel && missing.length === 0 }
 }
 

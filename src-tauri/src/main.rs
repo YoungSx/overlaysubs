@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod capture;
+mod cloud_api;
 #[cfg(test)]
 mod compare;
 mod dock;
@@ -19,6 +20,7 @@ use overlaysubs_core::registry::{Registry, Selection};
 use overlaysubs_core::session::{Asr, Caption, Session, SessionConfig, Translator};
 use overlaysubs_core::tier::{self, Hardware, Tier};
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc;
@@ -47,6 +49,12 @@ struct Settings {
     /// probe found one. VAD has no setting: whisper.cpp forces the GPU VAD off upstream.
     asr_device: Device,
     translator_device: Device,
+    asr_backend: Backend,
+    translator_backend: Backend,
+    asr_api_base_url: String,
+    asr_api_model: String,
+    translator_api_base_url: String,
+    translator_api_model: String,
     /// Written by builds before the per-model choice, parsed only so `migrate` can carry a CPU
     /// choice over; never serialized, so the keys disappear from settings.json on the next save.
     #[serde(default, skip_serializing)]
@@ -89,6 +97,12 @@ impl Default for Settings {
             session: SessionConfig::default(),
             asr_device: Device::Auto,
             translator_device: Device::Auto,
+            asr_backend: Backend::Local,
+            translator_backend: Backend::Local,
+            asr_api_base_url: "https://api.openai.com/v1".into(),
+            asr_api_model: "whisper-1".into(),
+            translator_api_base_url: "https://api.openai.com/v1".into(),
+            translator_api_model: "gpt-4o-mini".into(),
             whisper_gpu: None,
             gpu_layers: None,
             hotkey: "CmdOrCtrl+Shift+T".into(),
@@ -103,6 +117,10 @@ impl Default for Settings {
         }
     }
 }
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+enum Backend { #[default] Local, Cloud }
 
 impl Settings {
     /// Folds the removed `whisper_gpu` / `gpu_layers` settings into the per-model choice and drops
@@ -127,12 +145,20 @@ struct EngineConfig {
     ids: Selection,
     asr_gpu: bool,
     gpu_layers: u32,
+    asr_backend: Backend,
+    translator_backend: Backend,
+    asr_api_base_url: String,
+    asr_api_model: String,
+    translator_api_base_url: String,
+    translator_api_model: String,
+    asr_api_key_hash: Option<String>,
+    translator_api_key_hash: Option<String>,
 }
 
 struct Engines {
     cfg: EngineConfig,
-    asr: engine::Whisper,
-    mt: engine::Plamo,
+    asr: Box<dyn Asr>,
+    mt: Box<dyn Translator>,
 }
 
 struct Running {
@@ -252,6 +278,8 @@ fn save(app: &AppHandle, s: &Settings) -> Result<(), String> {
 #[derive(Serialize)]
 struct Snapshot {
     settings: Settings,
+    asr_api_configured: bool,
+    translator_api_configured: bool,
     terms_accepted: bool,
     registry: Registry,
     downloaded: Vec<String>,
@@ -279,6 +307,8 @@ fn snapshot(app: AppHandle, st: State<App>) -> Result<Snapshot, String> {
     let dir = models_dir(&app, &settings);
     let downloaded = registry.models.iter().filter(|m| download::present(&dir.join(&m.file), m.size)).map(|m| m.id.clone()).collect();
     Ok(Snapshot {
+        asr_api_configured: cloud_api::key(cloud_api::ApiKind::Asr).ok().flatten().is_some(),
+        translator_api_configured: cloud_api::key(cloud_api::ApiKind::Translator).ok().flatten().is_some(),
         running: st.running.lock().unwrap().is_some(),
         overlay_visible: st.overlay_visible.load(Ordering::Relaxed),
         terms_accepted: terms_accepted(&app),
@@ -382,6 +412,19 @@ fn save_settings(app: AppHandle, st: State<App>, settings: Settings) -> Result<(
     sync_browser_source(&st, &settings)
 }
 
+#[tauri::command]
+fn store_cloud_api_key(kind: String, api_key: Option<String>) -> Result<bool, String> {
+    cloud_api::set_key(cloud_api::ApiKind::parse(&kind)?, api_key.as_deref())
+}
+
+#[tauri::command]
+async fn cloud_api_models(kind: String, base_url: String) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let key = cloud_api::key(cloud_api::ApiKind::parse(&kind))?.ok_or("E_CLOUD_KEY_REQUIRED|".to_string())?;
+        cloud_api::models(&base_url, &key)
+    }).await.map_err(|_| "E_CLOUD_NETWORK|".to_string())?
+}
+
 #[derive(Serialize)]
 struct Detected {
     hardware: Hardware,
@@ -441,13 +484,26 @@ fn gpu_available(app: &AppHandle) -> bool {
 
 fn ensure_engines(app: &AppHandle, st: &App) -> Result<(), String> {
     let s = st.settings.lock().unwrap().clone();
-    let sel = s.selection.clone().ok_or("no models selected")?;
+    let sel = s.selection.clone().unwrap_or_else(|| Selection { asr: String::new(), translator: String::new(), vad: String::new() });
+    if s.asr_backend == Backend::Local && sel.asr.is_empty() { return Err("E_MODELS_REQUIRED|speech recognition".into()); }
+    if s.translator_backend == Backend::Local && sel.translator.is_empty() { return Err("E_MODELS_REQUIRED|translation".into()); }
+    if sel.vad.is_empty() { return Err("E_VAD_REQUIRED|".into()); }
+    let asr_api_key = if s.asr_backend == Backend::Cloud { Some(cloud_api::key(cloud_api::ApiKind::Asr)?.ok_or("E_CLOUD_KEY_REQUIRED|asr")?) } else { None };
+    let translator_api_key = if s.translator_backend == Backend::Cloud { Some(cloud_api::key(cloud_api::ApiKind::Translator)?.ok_or("E_CLOUD_KEY_REQUIRED|translator")?) } else { None };
     let gpu = gpu_available(app);
     let cfg = EngineConfig {
         ids: sel,
         asr_gpu: s.asr_device.uses_gpu(gpu),
         // llama.cpp takes a layer count rather than a flag: all layers on the GPU, or none.
         gpu_layers: if s.translator_device.uses_gpu(gpu) { 999 } else { 0 },
+        asr_backend: s.asr_backend,
+        translator_backend: s.translator_backend,
+        asr_api_base_url: s.asr_api_base_url.clone(),
+        asr_api_model: s.asr_api_model.clone(),
+        translator_api_base_url: s.translator_api_base_url.clone(),
+        translator_api_model: s.translator_api_model.clone(),
+        asr_api_key_hash: asr_api_key.as_ref().map(|k| format!("{:x}", Sha256::digest(k.as_bytes()))),
+        translator_api_key_hash: translator_api_key.as_ref().map(|k| format!("{:x}", Sha256::digest(k.as_bytes()))),
     };
     let mut eng = st.engines.lock().unwrap();
     // Compare the requested config: after a CPU fallback the loaded engines are on the CPU but a
@@ -457,7 +513,7 @@ fn ensure_engines(app: &AppHandle, st: &App) -> Result<(), String> {
     }
     *eng = None;
     log::info!("loading models {:?}, asr_gpu {}, gpu_layers {}", cfg.ids, cfg.asr_gpu, cfg.gpu_layers);
-    let (asr, mt) = load_engines(app, &s, &cfg)?;
+    let (asr, mt) = load_engines(app, &s, &cfg, asr_api_key.as_deref(), translator_api_key.as_deref())?;
     log::info!("models loaded");
     *eng = Some(Engines { cfg, asr, mt });
     Ok(())
@@ -468,15 +524,21 @@ fn ensure_engines(app: &AppHandle, st: &App) -> Result<(), String> {
 /// would otherwise leave the app unable to start translating at all. Both are retried rather than
 /// the one that failed: the first engine may already hold a GPU context on the backend that just
 /// failed, and a half-GPU/half-CPU pair is harder to reason about than the documented CPU setup.
-fn load_engines(app: &AppHandle, s: &Settings, cfg: &EngineConfig) -> Result<(engine::Whisper, engine::Plamo), String> {
+fn load_engines(app: &AppHandle, s: &Settings, cfg: &EngineConfig, asr_api_key: Option<&str>, translator_api_key: Option<&str>) -> Result<(Box<dyn Asr>, Box<dyn Translator>), String> {
     let reg = registry(app)?;
     let dir = models_dir(app, s);
     let path = |id: &str| reg.get(id).filter(|m| download::present(&dir.join(&m.file), m.size)).map(|m| dir.join(&m.file)).ok_or(format!("model {id} not downloaded"));
-    let (asr, vad, mt) = (path(&cfg.ids.asr)?, path(&cfg.ids.vad)?, path(&cfg.ids.translator)?);
+    let vad = path(&cfg.ids.vad)?;
     let threads = std::thread::available_parallelism().map(|n| n.get()).unwrap_or(4);
     let load = |asr_gpu: bool, gpu_layers: u32| {
-        let asr = engine::Whisper::load(&asr, &vad, asr_gpu, threads)?;
-        let mt = engine::Plamo::load(&mt, gpu_layers, threads)?;
+        let asr: Box<dyn Asr> = match cfg.asr_backend {
+            Backend::Local => Box::new(engine::Whisper::load(&path(&cfg.ids.asr)?, &vad, asr_gpu, threads)?),
+            Backend::Cloud => Box::new(cloud_api::OpenAiAsr::new(&cfg.asr_api_base_url, &cfg.asr_api_model, asr_api_key.ok_or("E_CLOUD_KEY_REQUIRED|asr")?.to_string())?),
+        };
+        let mt: Box<dyn Translator> = match cfg.translator_backend {
+            Backend::Local => Box::new(engine::Plamo::load(&path(&cfg.ids.translator)?, gpu_layers, threads)?),
+            Backend::Cloud => Box::new(cloud_api::OpenAiTranslator::new(&cfg.translator_api_base_url, &cfg.translator_api_model, translator_api_key.ok_or("E_CLOUD_KEY_REQUIRED|translator")?.to_string())?),
+        };
         Ok::<_, String>((asr, mt))
     };
     match load(cfg.asr_gpu, cfg.gpu_layers) {
@@ -510,7 +572,7 @@ async fn benchmark(app: AppHandle) -> Result<Bench, String> {
         let secs = 5.0;
         let clip: Vec<f32> = (0..(16_000.0 * secs) as usize).map(|i| (i as f32 * 0.05).sin() * 0.2).collect();
         let t0 = Instant::now();
-        e.asr.bench(&clip)?;
+        e.asr.benchmark(&clip)?;
         let req = overlaysubs_core::pfml::TranslateRequest {
             text: "The meeting has been moved to next Monday, so please update your calendar.",
             source_lang: Some("en"),
@@ -549,7 +611,11 @@ fn start(app: AppHandle, st: State<App>) -> Result<(), String> {
     let (audio_tx, audio_rx) = mpsc::channel::<Vec<f32>>();
     let (ev_tx, ev_rx) = mpsc::channel::<(Event, usize)>();
     let (stop_tx, stop_rx) = mpsc::channel::<()>();
-    let mut vad = engine::Silero::load(&st.engines.lock().unwrap().as_ref().unwrap().asr.vad_path)?;
+    let vad_id = s.selection.as_ref().map(|sel| sel.vad.as_str()).ok_or("E_VAD_REQUIRED|")?;
+    let vad_model = registry(&app)?.get(vad_id).cloned().ok_or("E_VAD_REQUIRED|")?;
+    let vad_path = models_dir(&app, &s).join(vad_model.file);
+    if !download::present(&vad_path, vad_model.size) { return Err("E_VAD_REQUIRED|".into()); }
+    let mut vad = engine::Silero::load(&vad_path.to_string_lossy())?;
     let cap = capture::start(&s.source, audio_tx)?;
     let vad_app = app.clone();
     // Stream position the session has committed up to, so the endpointer drops that audio.
@@ -1232,7 +1298,7 @@ fn main() {
             }
         })
         .invoke_handler(tauri::generate_handler![
-            snapshot, save_settings, detect, download, delete_model, benchmark, start, stop, history, export_history, terms_text, accept_terms, set_click_through, reset_overlay_position, open_url, show_overlay, set_overlay_preview, check_update, download_update, install_update, startup_error, audio_apps, ui_error, read_log, save_log
+            snapshot, save_settings, store_cloud_api_key, cloud_api_models, detect, download, delete_model, benchmark, start, stop, history, export_history, terms_text, accept_terms, set_click_through, reset_overlay_position, open_url, show_overlay, set_overlay_preview, check_update, download_update, install_update, startup_error, audio_apps, ui_error, read_log, save_log
         ])
         .build(tauri::generate_context!())
         .expect("error while building overlaysubs")

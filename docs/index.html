@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>OverlaySubs — Real-time translated subtitles for any audio on your PC</title>
-<meta name="description" content="OverlaySubs is a free desktop app that transcribes and translates any audio playing on your PC in real time and shows it as a subtitle overlay. No API key, everything runs on your device. Windows 10/11 (x64) and macOS 13+ (Apple Silicon). Download, install, usage, FAQ and uninstall instructions. No GitHub account needed.">
+<meta name="description" content="OverlaySubs is a desktop app that transcribes and translates any audio playing on your PC in real time and shows it as a subtitle overlay. Local processing is the default, with optional OpenAI-compatible cloud APIs for speech recognition and translation. Windows 10/11 (x64) and macOS 13+ (Apple Silicon).">
 <meta name="color-scheme" content="light">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="en_US">
 <meta property="og:locale:alternate" content="ja_JP">
 <meta property="og:url" content="https://sp-yduck.github.io/overlaysubs/">
 <meta property="og:title" content="OverlaySubs — Real-time translated subtitles for any audio on your PC">
-<meta property="og:description" content="A free desktop app that transcribes and translates any audio on your PC in real time and shows it as a subtitle overlay. No API key; everything runs on your device.">
+<meta property="og:description" content="A desktop app that transcribes and translates any audio on your PC in real time. Use local models by default or choose OpenAI-compatible cloud APIs independently for speech recognition and translation.">
 <meta property="og:image" content="https://sp-yduck.github.io/overlaysubs/images/overlay.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="canonical" href="https://sp-yduck.github.io/overlaysubs/">
@@ -56,10 +56,10 @@
       <div>
         <p class="lead">
           OverlaySubs is a free desktop app that transcribes and translates any audio playing on your PC in real time
-          and shows it as subtitles in an always-on-top overlay. No API key is required, and neither audio nor text ever leaves your device.
+          and shows it as subtitles in an always-on-top overlay. Local processing is the default, and optional OpenAI-compatible cloud APIs can be selected independently for speech recognition and translation.
         </p>
         <ul class="facts">
-          <li>Free, no API key</li>
+          <li>Local by default, optional cloud APIs</li>
           <li>Runs on your device</li>
           <li>No telemetry</li>
           <li>Windows 10/11 (x64)</li>
@@ -259,7 +259,7 @@
 
         <div class="block">
           <p>
-            Audio, transcripts and translations are never sent anywhere. There is no telemetry.
+            In local mode, audio, transcripts and translations stay on this device. Cloud speech recognition sends captured audio to its configured API, and cloud translation sends recognized text and translation context to its configured API. There is no telemetry.
             The only network access is the model download, one anonymous GitHub API request at startup (and when you click "Check for updates") to check for a newer release, and, unless turned off, the download of that release's installer from GitHub (none of these send an account, token or personal data; if they fail, nothing happens).
             Once the models are downloaded, the app works offline.
           </p>
@@ -448,7 +448,7 @@
         </details>
         <details>
           <summary>Does it work offline?</summary>
-          <p>Yes. Once the models are downloaded, transcription and translation work without a network. The version check at startup (or from "Check for updates") does use the network, but if it can't reach GitHub nothing is shown and nothing else is affected. Audio, transcripts and translations are never sent anywhere.</p>
+          <p>Local mode works without a network once the models are downloaded. Cloud mode needs the configured service. The version check at startup (or from "Check for updates") uses the network too, but if it cannot reach GitHub nothing is shown and nothing else is affected. Cloud services receive only the audio or text for the stages you selected.</p>
         </details>
         <details>
           <summary>Can I use it commercially?</summary>

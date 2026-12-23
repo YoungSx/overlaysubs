@@ -98,6 +98,8 @@ impl Whisper {
 }
 
 impl Asr for Whisper {
+    fn benchmark(&mut self, pcm: &[f32]) -> Result<(), String> { self.bench(pcm) }
+
     fn transcribe(&mut self, pcm: &[f32], lang: Option<&str>, prompt: &str) -> Result<Transcript, String> {
         let mut st = self.ctx.create_state().map_err(|e| e.to_string())?;
         let mut p = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });

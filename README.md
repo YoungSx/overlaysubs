@@ -8,7 +8,7 @@
 [![Windows x64](https://img.shields.io/badge/platform-Windows%20x64-0078d4.svg)](#requirements)
 [![macOS Apple Silicon](https://img.shields.io/badge/platform-macOS%20Apple%20Silicon-lightgrey.svg)](#requirements)
 
-A desktop app that transcribes and translates any audio playing on your PC in real time and shows the result as an overlay of subtitles. Audio and text are processed locally on your device — no API key is needed, and no audio or text is sent to an external service.
+A desktop app that transcribes and translates any audio playing on your PC in real time and shows the result as an overlay of subtitles. By default, audio and text are processed locally on your device. You can independently choose an OpenAI-compatible cloud API for speech recognition or translation when you prefer, with separate API endpoints, keys and model IDs.
 
 **Built with PLaMo.** Translation uses Preferred Networks' [PLaMo 3 Translate](https://huggingface.co/pfnet/plamo-3-translate-0.8b-GGUF).
 
@@ -93,7 +93,7 @@ WASAPI loopback (Windows) / ScreenCaptureKit system audio (macOS) / microphone �
 - Export history as text or SRT.
 - Tray/menu-bar resident, global hotkey (default `CmdOrCtrl+Shift+T`; `Ctrl+Shift+T` on Windows, `Cmd+Shift+T` on macOS) to start/stop. UI in English, Japanese and Chinese (Traditional and Simplified); the first launch picks one from the OS language settings, and falls back to English. The Terms of Use exist only in Japanese and English, so the Chinese UI shows the English version.
 - At startup, and when you click "Check for updates" on the About page, the app makes one anonymous request to the GitHub Releases API to check for a newer version; if there is one, a banner in the settings window shows the latest and current version with an "Open release page" button and a × button that dismisses it. With "Download new versions automatically" on (About page, on by default) the installer for your platform is downloaded from the GitHub release in the background and verified with the SHA-256 GitHub publishes for it; the banner shows the progress and then offers "Quit and install" (with the setting off, a "Download" button in the banner starts the same download), which starts the installer and quits the app. Nothing is installed without that click, and if the check or the download fails (offline, API error) only the release page link is shown, or nothing. Dismissing the banner lasts until the app restarts.
-- Audio, transcripts, and translations are never sent anywhere. No telemetry. The only network access is the model download and one anonymous GitHub API request at startup (and when you click "Check for updates") to check for a newer release (it sends no account, token, or personal data; if it fails, nothing happens). The app works offline once the models are downloaded.
+- Local mode sends no audio, transcripts or translations to an external service. Cloud speech recognition sends captured audio to the configured API. Cloud translation sends recognized text and translation context to its configured API. The app clearly shows which stages use cloud processing, and API keys are stored in the operating system's secure credential store. There is no telemetry. Local mode works offline once models are downloaded. Cloud mode requires network access and the configured service's own privacy and retention policies apply.
 
 ## Models and tiers
 

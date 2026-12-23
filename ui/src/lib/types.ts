@@ -6,6 +6,7 @@
 
 export type Tier = "cpu" | "low" | "mid" | "high"
 export type Device = "auto" | "gpu" | "cpu"
+export type Backend = "local" | "cloud"
 export type ModelKind = "asr" | "translator" | "vad" | "speaker" | "segmentation"
 export type SourceKind = "system" | "app" | "mic"
 export type JapaneseForm = "plain" | "polite"
@@ -76,6 +77,12 @@ export interface Settings {
   session: SessionConfig
   asr_device: Device
   translator_device: Device
+  asr_backend?: Backend
+  translator_backend?: Backend
+  asr_api_base_url?: string
+  asr_api_model?: string
+  translator_api_base_url?: string
+  translator_api_model?: string
   hotkey: string
   ui_lang: string
   overlay: Partial<OverlayConfig>
@@ -120,6 +127,8 @@ export interface Devices {
 
 export interface Snapshot {
   settings: Settings
+  asr_api_configured?: boolean
+  translator_api_configured?: boolean
   terms_accepted: boolean
   registry: Registry
   downloaded: string[]
@@ -190,6 +199,8 @@ export interface UpdateProgress {
 export interface Commands {
   snapshot: { args: Record<string, never>; result: Snapshot }
   save_settings: { args: { settings: Settings }; result: void }
+  store_cloud_api_key: { args: { kind: "asr" | "translator"; api_key: string | null }; result: boolean }
+  cloud_api_models: { args: { kind: "asr" | "translator"; base_url: string }; result: string[] }
   accept_terms: { args: Record<string, never>; result: void }
   audio_apps: { args: Record<string, never>; result: [string, string][] }
   detect: { args: Record<string, never>; result: Detected }
